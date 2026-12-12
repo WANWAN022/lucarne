@@ -1,0 +1,2183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#101229">
+<title>Lucarne</title>
+<meta name="description" content="Lucarne, un lecteur personnel et plus calme pour tes playlists YouTube.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101229'/%3E%3Cpath d='M9 26V14a7 7 0 0 1 14 0v12z' fill='%23FFD15C'/%3E%3Cpath d='M16 7v19M9 17.5h14' stroke='%23101229' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<script>
+/* Le thème est posé avant le premier affichage, pour éviter un éclair de la mauvaise couleur. */
+(function(){var t='nuit';try{var s=(JSON.parse(localStorage.getItem('lucarne.settings')||'{}').theme)||'auto';t=s==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'jour':'nuit'):s}catch(e){try{t=matchMedia('(prefers-color-scheme: light)').matches?'jour':'nuit'}catch(_){}}document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<style>
+/* Lucarne — une petite fenêtre éclairée dans une pièce sombre.
+   Nuit #101229, mur #181B38, lampe #FFD15C, texte #F1F0FF ; de jour, la fenêtre est d'encre.
+   Une seule famille, Bricolage Grotesque : pleine largeur pour lire, étroite pour les durées.
+   Pas de cartes : seules les vignettes sont des surfaces. */
+
+/* Bricolage Grotesque, Mathieu Triay — licence SIL Open Font 1.1 */
+@font-face{font-family:"Bricolage Grotesque Variable";font-style:normal;font-display:swap;font-weight:200 800;font-stretch:75% 100%;
+  src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/bricolage-grotesque@5.3.1/files/bricolage-grotesque-latin-ext-standard-normal.woff2) format("woff2-variations");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Bricolage Grotesque Variable";font-style:normal;font-display:swap;font-weight:200 800;font-stretch:75% 100%;
+  src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/bricolage-grotesque@5.3.1/files/bricolage-grotesque-latin-standard-normal.woff2) format("woff2-variations");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{
+  color-scheme:dark;
+  --bg:#101229; --surface:#181B38; --raised:#23264B; --line:rgba(190,196,255,.15);
+  --text:#F1F0FF; --text-2:#B0B3D6; --text-3:#8387B0;
+  --accent:#FFD15C; --on-accent:#1A1630; --lamp:#FFD15C; --mark:#FFD15C; --win:#FFD15C;
+  --danger:#FF8696; --focus:#FFD15C; --halo-o:.55; --shadow:0 18px 50px rgba(3,4,16,.55);
+  --font:"Bricolage Grotesque Variable","Bricolage Grotesque",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --rail-w:272px; --tabs-h:60px; --pad:clamp(16px,3.2vw,40px);
+}
+:root[data-theme="jour"]{
+  color-scheme:light;
+  --bg:#F2F3FA; --surface:#FFFFFF; --raised:#E3E5F3; --line:rgba(22,24,64,.15);
+  --text:#14163A; --text-2:#474B78; --text-3:#686C96;
+  --accent:#2A2E8C; --on-accent:#FFFFFF; --lamp:#FFC53D; --mark:#2A2E8C; --win:#14163A;
+  --danger:#C2264B; --focus:#3A40D4; --halo-o:.42; --shadow:0 18px 50px rgba(30,33,90,.22);
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ── Socle ── */
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg)}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--text);font:400 1rem/1.5 var(--font);font-optical-sizing:auto;
+  -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overflow-wrap:anywhere}
+h1,h2,h3,p,ol,ul,figure{margin:0}
+ol,ul{padding:0;list-style:none}
+a{color:inherit}
+img{max-width:100%}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;left:12px;top:-80px;z-index:100;padding:10px 14px;border-radius:10px;background:var(--text);color:var(--bg);font-weight:600}
+.skip:focus{top:12px}
+.ic{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ic.solid{fill:currentColor;stroke-width:1.2}
+
+/* ── Texte ── */
+.title{font-size:clamp(1.75rem,1.25rem + 2vw,2.25rem);font-weight:760;letter-spacing:-.024em;line-height:1.06;text-wrap:balance}
+.sec{font-size:1.3125rem;font-weight:700;letter-spacing:-.014em;line-height:1.2}
+.lede{font-size:1.125rem;color:var(--text-2);max-width:56ch;text-wrap:pretty}
+.meta{font-size:.875rem;color:var(--text-2)}
+.dim{color:var(--text-3)}
+.num{font-stretch:75%;font-variant-numeric:tabular-nums;font-weight:600}
+.prose{max-width:68ch;color:var(--text-2)}
+.prose p + p{margin-top:.8em}
+.prose strong{color:var(--text);font-weight:650}
+.link,.prose a{color:var(--text);text-decoration:underline;text-decoration-color:var(--text-3);text-underline-offset:3px}
+.link:hover,.prose a:hover{text-decoration-color:currentColor}
+.clamp2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+/* ── Ossature ── */
+.app{min-height:100dvh;padding-top:env(safe-area-inset-top)}
+.rail{display:none}
+main{position:relative;isolation:isolate;min-width:0;padding-bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom) + 24px)}
+.view{position:relative;z-index:1;padding:20px var(--pad) 40px;max-width:1500px}
+.view:focus{outline:none}
+.block{margin-top:44px}
+.block:first-child{margin-top:0}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:16px}
+.head .link{font-size:.9375rem;font-weight:600;white-space:nowrap}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+
+.tabs{position:fixed;inset:auto 0 0 0;z-index:40;display:grid;grid-template-columns:repeat(4,1fr);
+  height:calc(var(--tabs-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);
+  background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--text-3);text-decoration:none;font-size:.6875rem;font-weight:600}
+.tabs a .ic{width:22px;height:22px}
+.tabs a[aria-current="page"]{color:var(--text)}
+.tabs a[aria-current="page"] .ic{color:var(--mark)}
+
+.brand{display:flex;align-items:center;gap:10px;padding:2px 10px 20px;text-decoration:none;font-size:1.5rem;font-weight:800;letter-spacing:-.03em;line-height:1}
+.brand svg{width:22px;height:26px;flex:none}
+.nav{display:flex;align-items:center;gap:12px;min-height:40px;padding:8px 10px;border:0;border-radius:10px;background:none;color:var(--text-2);text-decoration:none;font-weight:550;text-align:left;width:100%}
+.nav:hover{background:var(--surface);color:var(--text)}
+.nav[aria-current="page"]{background:var(--surface);color:var(--text);box-shadow:inset 3px 0 0 var(--mark)}
+.nav span.t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav .num{font-size:.8125rem;color:var(--text-3)}
+.nav.small{min-height:34px;padding-block:5px;font-size:.9375rem;font-weight:450}
+.rail-label{padding:20px 10px 6px;font-size:.8125rem;font-weight:600;color:var(--text-3)}
+.rail-list{display:flex;flex-direction:column;gap:1px}
+.rail-foot{margin-top:auto;padding-top:16px;display:flex;flex-direction:column;gap:2px}
+.avatar{width:84px;height:84px;border-radius:50%;object-fit:cover;background:var(--raised);flex:none}
+.avatar.s{width:26px;height:26px}
+
+/* ── Le lecteur et sa lumière ── */
+.stage{position:sticky;top:0;z-index:30;background:#000}
+.screen{position:relative;width:min(100%,calc(100dvh * 16 / 9));margin-inline:auto;aspect-ratio:16/9;min-height:200px;background:#000}
+.screen iframe,.screen > #player{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.stage-bar{display:flex;align-items:center;gap:4px;padding:4px 4px 4px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
+.stage-bar a{flex:1;min-width:0;text-decoration:none;font-size:.875rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-route="video"] .stage-bar{display:none}
+
+.halo{position:absolute;z-index:0;inset:0 0 auto 0;height:min(84vh,820px);overflow:hidden;pointer-events:none;opacity:0;transition:opacity 1.4s ease}
+body[data-route="video"][data-halo] .halo.on{opacity:1}
+.halo img{position:absolute;left:-10%;top:-20%;width:120%;height:120%;object-fit:cover;filter:blur(70px) saturate(1.7);opacity:var(--halo-o)}
+.halo::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent 35%,var(--bg))}
+
+/* ── Boutons, champs ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:12px;
+  background:var(--accent);color:var(--on-accent);font-weight:650;line-height:1;text-decoration:none;white-space:nowrap}
+.btn:hover{filter:brightness(1.07)}
+.btn.quiet{background:var(--raised);color:var(--text)}
+.btn.line{background:none;color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.line:hover{background:var(--surface);filter:none}
+.btn.danger{background:none;color:var(--danger);box-shadow:inset 0 0 0 1px currentColor}
+.btn[disabled]{opacity:.5;cursor:default;filter:none}
+.icon-btn{display:inline-grid;place-items:center;width:40px;height:40px;flex:none;border:0;border-radius:50%;background:none;color:var(--text-2);text-decoration:none}
+.icon-btn:hover{background:var(--raised);color:var(--text)}
+.icon-btn[aria-pressed="true"]{color:var(--mark)}
+.icon-btn.big{width:48px;height:48px;background:var(--raised);color:var(--text)}
+.icon-btn.big .ic{width:22px;height:22px}
+.icon-btn[disabled]{opacity:.35;cursor:default;background:none}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--pad) * -1);padding:2px var(--pad)}
+.chips::-webkit-scrollbar{display:none}
+.chip{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--surface);color:var(--text-2);
+  box-shadow:inset 0 0 0 1px var(--line);font-size:.9375rem;font-weight:550;text-decoration:none;white-space:nowrap}
+.chip:hover{color:var(--text)}
+.chip[aria-current="true"]{background:var(--text);color:var(--bg);box-shadow:none}
+.field{display:grid;gap:6px}
+.field label{font-weight:600;font-size:.9375rem}
+.field .hint{font-size:.875rem;color:var(--text-2)}
+.input{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text)}
+.input::placeholder{color:var(--text-3)}
+.input:focus-visible{outline-offset:1px}
+select.input{appearance:none;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f93bd' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:18px}
+.search{display:flex;gap:8px;max-width:760px}
+.search-box{position:relative;flex:1;min-width:0}
+.search-box .ic{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--text-3);pointer-events:none}
+.search-box .input{min-height:52px;padding-left:46px;border-radius:14px}
+.search > .btn{min-height:52px;border-radius:14px}
+.btn.swap .ic{display:none}
+.switch{appearance:none;position:relative;flex:none;width:46px;height:28px;margin:0;border:1px solid var(--line);border-radius:999px;background:var(--raised);cursor:pointer}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--text-2);transition:transform .18s}
+.switch:checked{background:var(--accent);border-color:transparent}
+.switch:checked::after{transform:translateX(18px);background:var(--on-accent)}
+.seg{display:inline-flex;flex:none;padding:3px;border-radius:12px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:block;white-space:nowrap;padding:7px 14px;border-radius:9px;color:var(--text-2);font-size:.9375rem;font-weight:600}
+.seg input:checked + span{background:var(--raised);color:var(--text)}
+.seg input:focus-visible + span{outline:2px solid var(--focus);outline-offset:1px}
+.note{padding:14px 16px;border-radius:14px;background:var(--surface);box-shadow:inset 3px 0 0 var(--lamp),inset 0 0 0 1px var(--line);max-width:72ch}
+.note.bad{box-shadow:inset 3px 0 0 var(--danger),inset 0 0 0 1px var(--line)}
+.note p + p,.note p + .actions{margin-top:8px}
+.copy{display:flex;align-items:center;gap:8px;padding:5px 5px 5px 14px;border-radius:12px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.copy code{flex:1;min-width:0;font:600 .9375rem var(--font)}
+
+/* ── Vignettes, grilles, lignes ── */
+.thumb{position:relative;display:block;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:var(--raised)}
+.thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.dur{position:absolute;right:6px;bottom:6px;padding:0 6px 1px;border-radius:6px;background:rgba(8,9,24,.84);color:#fff;font-size:.8125rem;line-height:1.45}
+.dur.live{background:var(--danger);color:#1A1630}
+.prog{position:absolute;inset:auto 0 0 0;height:4px;background:rgba(255,255,255,.3)}
+.prog i{display:block;height:100%;background:var(--lamp)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:28px 20px}
+.vid{min-width:0}
+.vid-body{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:4px;padding-top:10px}
+.vid-title{grid-column:1;text-decoration:none;font-weight:600;line-height:1.25}
+.vid-chan{grid-column:1;margin-top:3px;font-size:.875rem;color:var(--text-2);text-decoration:none;justify-self:start}
+.vid-chan:hover{color:var(--text)}
+.vid-meta{grid-column:1;font-size:.875rem;color:var(--text-3)}
+.vid-body .icon-btn{grid-column:2;grid-row:1 / span 3;align-self:start;margin:-6px -8px 0 0}
+.rows{display:flex;flex-direction:column}
+.row{position:relative;display:grid;grid-template-columns:2em 132px minmax(0,1fr) auto;align-items:center;gap:14px;padding:8px;margin-inline:-8px;border-radius:14px}
+.row:hover{background:color-mix(in srgb,var(--raised) 55%,transparent)}
+.row-n{text-align:right;color:var(--text-3);font-size:.875rem}
+.row .thumb{border-radius:10px}
+.row-text{min-width:0}
+.row-title{text-decoration:none;font-weight:600;line-height:1.25}
+.row-title::after{content:"";position:absolute;inset:0}
+.row-sub{display:block;margin-top:2px;font-size:.875rem;color:var(--text-2)}
+.row .icon-btn{position:relative;z-index:1}
+.row[aria-current="true"]{background:color-mix(in srgb,var(--raised) 85%,transparent)}
+.row[aria-current="true"] .row-n{color:var(--mark)}
+.row.gone{opacity:.45}
+.row.gone .row-title::after{display:none}
+.row.past{opacity:.5}
+.sk{border-radius:12px;background:var(--raised);animation:sk 1.5s ease-in-out infinite}
+.sk.avatar{border-radius:50%}
+.icon-btn.wide{display:none}
+@keyframes sk{50%{opacity:.45}}
+.more{display:flex;justify-content:center;padding:28px 0 4px}
+.empty{display:grid;gap:14px;justify-items:start;max-width:54ch}
+.empty h2{font-size:1.5rem;font-weight:720;letter-spacing:-.018em;line-height:1.15;text-wrap:balance}
+
+/* ── Les lucarnes : une playlist est une fenêtre ── */
+.facade{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:28px 20px}
+.facade.scroll{position:relative;display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin-inline:calc(var(--pad) * -1);padding:6px var(--pad);scroll-padding-inline:var(--pad)}
+.facade.scroll::-webkit-scrollbar{display:none}
+.facade.scroll > li{flex:0 0 clamp(124px,30vw,164px);scroll-snap-align:start;min-width:0}
+.arch{position:relative;display:block;min-width:0;text-decoration:none}
+.arch-view{position:relative;display:block;aspect-ratio:4/5;border-radius:999px 999px 14px 14px;overflow:hidden;background:var(--raised)}
+.arch-view img{position:absolute;left:0;top:-17%;width:100%;height:134%;object-fit:cover}
+.arch-view.unlit::before,.arch-view.unlit::after{content:"";position:absolute;background:var(--bg)}
+.arch-view.unlit::before{left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px}
+.arch-view.unlit::after{top:56%;left:0;right:0;height:3px}
+.arch:hover .arch-view,.arch:focus-visible .arch-view{outline:2px solid var(--lamp);outline-offset:3px}
+.arch:focus-visible{outline:none}
+.arch-title{margin-top:10px;font-weight:600;line-height:1.25}
+.arch-meta{display:flex;align-items:center;gap:5px;font-size:.875rem;color:var(--text-2)}
+.arch-meta .ic{width:.95em;height:.95em}
+.subs{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:22px 12px}
+.sub{display:grid;justify-items:center;gap:8px;text-align:center;text-decoration:none;font-size:.875rem;font-weight:550;line-height:1.25}
+.sub .avatar{width:64px;height:64px}
+
+/* ── Accueil ── */
+.brand.top{padding:0 0 22px}
+.welcome{display:grid;gap:28px;max-width:1040px;padding-block:clamp(8px,4vh,48px)}
+.welcome-text{display:grid;gap:18px;justify-items:start}
+.welcome .title{font-size:clamp(2rem,1.2rem + 3.6vw,3rem);max-width:15ch}
+.window{position:relative;width:clamp(120px,34vw,230px);isolation:isolate}
+.window svg{display:block;width:100%;height:auto;animation:allume 1.5s ease-out both}
+.window::after{content:"";position:absolute;z-index:-1;left:-22%;right:-22%;bottom:-16%;height:56%;border-radius:50%;background:var(--lamp);filter:blur(46px);opacity:.34;animation:allume 2.2s ease-out both}
+:root[data-theme="jour"] .window svg{filter:drop-shadow(0 14px 26px rgba(42,46,140,.28))}
+@keyframes allume{from{opacity:0;filter:saturate(.2) brightness(.5)}}
+.open-link{display:grid;gap:8px;width:100%;max-width:560px}
+.open-link .search-box .input,.open-link .search > .btn{min-height:48px}
+.resume{display:grid;gap:18px}
+.resume-win{position:relative;display:block;isolation:isolate}
+.resume-win .glow{position:absolute;z-index:-1;left:4%;top:10%;width:92%;height:100%;object-fit:cover;border-radius:40px;filter:blur(44px) saturate(1.6);opacity:var(--halo-o);pointer-events:none}
+.resume-win .thumb{border-radius:18px}
+.resume-text{display:grid;gap:10px;justify-items:start;align-content:center}
+.resume-title{font-size:clamp(1.3125rem,1rem + 1.3vw,1.75rem);font-weight:720;letter-spacing:-.018em;line-height:1.14;text-wrap:balance}
+
+/* ── Playlist, chaîne ── */
+.pl-head{display:grid;gap:18px;margin-bottom:28px}
+.pl-head .arch-view{width:120px}
+.pl-info{display:grid;gap:10px;justify-items:start;align-content:end}
+.chan-head{display:flex;flex-wrap:wrap;align-items:center;gap:18px;margin-bottom:22px}
+.chan-head > div{display:grid;gap:6px;min-width:0;flex:1 1 240px}
+
+/* ── Lecture ── */
+.watch-title{font-size:clamp(1.3125rem,1rem + 1.2vw,1.75rem);font-weight:700;letter-spacing:-.016em;line-height:1.15;text-wrap:balance}
+.watch-by{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin-top:8px}
+.watch-by a{font-weight:650;text-decoration:none}
+.watch-by a:hover{text-decoration:underline}
+.watch-by .out{display:inline-flex;align-items:center;gap:6px;font-size:.875rem;font-weight:550;color:var(--text-2)}
+.watch-by .out .ic{width:1em;height:1em}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:16px}
+.controls .gap{flex:1;min-width:4px}
+.speed{appearance:none;min-height:40px;padding:0 32px 0 14px;border:0;border-radius:999px;color:var(--text);font-weight:600;font-size:.9375rem;
+  background:var(--raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f93bd' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/16px}
+.desc{margin-top:20px;max-width:72ch;color:var(--text-2);font-size:.9375rem;line-height:1.55;white-space:pre-wrap}
+.desc.shut{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.desc a,.desc button{color:var(--text);text-decoration:underline;text-decoration-color:var(--text-3);text-underline-offset:3px;background:none;border:0;padding:0}
+.desc-more{margin-top:6px;padding:4px 0;border:0;background:none;color:var(--text);font-weight:650;font-size:.9375rem}
+.watch-alert{margin-bottom:16px}
+.watch-queue{margin-top:36px;min-width:0}
+.queue-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.queue-src{display:block;margin:2px 0 10px;font-size:.875rem;color:var(--text-2)}
+.queue .row{grid-template-columns:3em 92px minmax(0,1fr);gap:10px;padding:6px 8px}
+.queue .row-title{font-size:.9375rem}
+.queue .row-n .ic{width:16px;height:16px;vertical-align:-3px}
+.queue-more{margin:8px 0 4px}
+
+/* ── Réglages, guide ── */
+.settings{max-width:720px}
+.set{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 0;border-bottom:1px solid var(--line)}
+.set > div:first-child{min-width:0}
+.set > .btn,.set > .actions{flex:none}
+.set b{display:block;font-weight:600}
+.set small{display:block;font-size:.875rem;color:var(--text-2)}
+.stack{display:grid;gap:16px}
+.steps{display:grid;gap:30px;max-width:70ch;counter-reset:pas}
+.steps > li{counter-increment:pas;display:grid;grid-template-columns:2.2rem minmax(0,1fr);column-gap:14px}
+.steps > li::before{content:counter(pas);grid-row:1 / span 20;font-size:2.25rem;font-weight:800;font-stretch:75%;line-height:.95;color:var(--text-3)}
+.steps > li.done::before{color:var(--mark)}
+.steps > li > *{grid-column:2}
+.steps h2{font-size:1.125rem;font-weight:700;line-height:1.25}
+.steps p,.steps .copy,.steps .field,.steps .actions,.steps .note{margin-top:8px}
+.steps p{color:var(--text-2)}
+.steps p strong{color:var(--text);font-weight:650}
+details.help{max-width:70ch;border-top:1px solid var(--line);padding:12px 0}
+details.help summary{cursor:pointer;font-weight:600}
+details.help p{margin-top:8px;color:var(--text-2)}
+
+/* ── Messages ── */
+.toasts{position:fixed;z-index:80;left:50%;transform:translateX(-50%);bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom) + 14px);display:grid;gap:8px;width:min(92vw,460px);pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:12px 14px 12px 16px;border-radius:14px;background:var(--raised);color:var(--text);
+  font-size:.9375rem;font-weight:550;line-height:1.35;box-shadow:var(--shadow),inset 0 0 0 1px var(--line);animation:toast .22s ease-out}
+.toast button{margin-left:auto;padding:4px 6px;border:0;background:none;color:inherit;font-weight:750;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+@keyframes toast{from{opacity:0;transform:translateY(8px)}}
+
+@media (max-height:520px) and (max-width:959px){.stage{position:relative}}
+
+/* ── Écrans moyens : rangées plus serrées, textes à côté des images ── */
+@media (max-width:560px){
+  .btn.swap{padding:0 16px}
+  .btn.swap span{display:none}
+  .btn.swap .ic{display:block}
+  .search-box .ic{display:none}
+  .search-box .input{padding-left:14px}
+  .row{grid-template-columns:1.5em 108px minmax(0,1fr) auto;gap:10px}
+  .row .icon-btn{margin-right:-4px}
+  .grid{gap:24px 16px}
+}
+@media (min-width:700px){
+  .welcome{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:clamp(32px,7vw,96px)}
+  .welcome .window{order:2}
+  .resume{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px}
+  .pl-head{grid-template-columns:156px minmax(0,1fr);gap:28px}
+  .pl-head .arch-view{width:auto}
+  .watch-by .out{margin-left:auto}
+}
+
+/* ── Ordinateur : la colonne de gauche remplace les onglets ── */
+@media (min-width:960px){
+  .app{display:grid;grid-template-columns:var(--rail-w) minmax(0,1fr)}
+  .rail{display:flex;flex-direction:column;position:sticky;top:0;height:100dvh;padding:22px 14px 14px;border-right:1px solid var(--line);
+    overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--raised) transparent}
+  .tabs,.brand.top{display:none}
+  main{padding-bottom:0}
+  .view{padding-top:28px;padding-bottom:64px}
+  .toasts{left:calc(var(--rail-w) + 24px);transform:none;bottom:24px}
+  .stage{position:relative;background:none;margin:28px var(--pad) 0;max-width:max(480px,calc((100dvh - 250px) * 16 / 9))}
+  .screen{width:100%;border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}
+  body:not([data-route="video"]) .stage{position:fixed;z-index:60;top:auto;right:24px;bottom:24px;width:400px;max-width:none;margin:0;border-radius:16px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
+  body:not([data-route="video"]) .screen{border-radius:0;box-shadow:none}
+  body[data-playing]:not([data-route="video"]) .view{padding-bottom:300px}
+}
+@media (min-width:1180px){
+  .icon-btn.wide{display:inline-grid}
+  body[data-route="video"]:not([data-solo]) main{display:grid;grid-template-columns:minmax(0,1fr) 392px;grid-template-rows:auto 1fr;column-gap:28px;align-items:start;padding:28px var(--pad) 56px}
+  body[data-route="video"]:not([data-solo]) .stage{grid-column:1;grid-row:1;margin:0;max-width:none}
+  body[data-route="video"]:not([data-solo]) .view{display:contents}
+  body[data-route="video"]:not([data-solo]) .watch-info{grid-column:1;grid-row:2;position:relative;z-index:1;padding-top:22px}
+  body[data-route="video"]:not([data-solo]) .watch-queue{grid-column:2;grid-row:1 / span 2;position:sticky;top:28px;z-index:1;display:flex;flex-direction:column;
+    max-height:calc(100dvh - 56px);margin-top:0;padding:18px 8px 10px 18px;border-radius:20px;
+    background:color-mix(in srgb,var(--surface) 74%,transparent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:inset 0 0 0 1px var(--line)}
+  body[data-route="video"]:not([data-solo]) .queue{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--raised) transparent}
+  body[data-route="video"]:not([data-solo]) .queue-head,body[data-route="video"]:not([data-solo]) .queue-src{padding-right:12px}
+  body[data-theatre][data-route="video"]:not([data-solo]) main{grid-template-columns:minmax(0,1fr)}
+  body[data-theatre][data-route="video"]:not([data-solo]) .stage{width:100%;max-width:calc((100dvh - 150px) * 16 / 9);margin-inline:auto}
+  body[data-theatre][data-route="video"]:not([data-solo]) .watch-queue{grid-column:1;grid-row:3;position:static;max-height:none;margin-top:36px}
+  body[data-theatre][data-route="video"]:not([data-solo]) .queue{overflow:visible}
+}
+</style>
+</head>
+<body data-route="accueil">
+<a class="skip" href="#view">Aller au contenu</a>
+<div class="app">
+  <nav class="rail" id="rail" aria-label="Navigation principale"></nav>
+  <main id="main">
+    <div class="halo" id="halo" aria-hidden="true"><img id="halo-img" alt=""></div>
+    <section class="stage" id="stage" aria-label="Lecteur vidéo" hidden>
+      <div class="screen"><div id="player"></div></div>
+      <div class="stage-bar">
+        <a id="stage-title" href="#/"></a>
+        <button class="icon-btn" id="stage-close" type="button" aria-label="Arrêter la lecture et fermer le lecteur" title="Fermer le lecteur"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </section>
+    <div class="view" id="view" tabindex="-1"></div>
+  </main>
+  <nav class="tabs" id="tabs" aria-label="Navigation principale"></nav>
+</div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<noscript><p style="padding:24px">Lucarne a besoin de JavaScript pour fonctionner.</p></noscript>
+<script>
+(() => {
+'use strict';
+/* Lucarne — un lecteur personnel pour YouTube.
+   Tout tient dans ce fichier. Rien ne quitte ton navigateur, à part les appels à Google et YouTube.
+   Le lecteur est celui de YouTube, tel quel : Lucarne ne touche ni aux publicités ni à ses commandes. */
+
+/* Facultatif : colle ici ton ID client pour ne pas le ressaisir sur chaque appareil.
+   Ce fichier est lisible par quiconque connaît son adresse : n'y mets une clé API que si elle est limitée à ton site. */
+const PRESET = { clientId: '', apiKey: '' };
+
+const SCOPE = 'https://www.googleapis.com/auth/youtube.readonly';
+const API = 'https://www.googleapis.com/youtube/v3/';
+const NS = 'lucarne.';
+const DAY = 864e5;
+const $ = (s, r = document) => r.querySelector(s);
+
+/* Une page ouverte depuis un fichier ou dans un aperçu ne peut ni lire YouTube ni se connecter à Google. */
+const EMBEDDED = (() => { try { return window.top !== window.self; } catch { return true; } })();
+const HOSTED = /^https?:$/.test(location.protocol) && !EMBEDDED;
+
+/* ── Mémoire locale ── */
+function box(area) {
+  return {
+    get(k, d) { try { const v = area().getItem(NS + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { area().setItem(NS + k, JSON.stringify(v)); } catch { /* stockage indisponible */ } },
+    del(k) { try { area().removeItem(NS + k); } catch { /* idem */ } },
+  };
+}
+const store = box(() => localStorage);
+const session = box(() => sessionStorage);
+
+const bus = {
+  m: new Map(),
+  on(ev, fn) { if (!this.m.has(ev)) this.m.set(ev, new Set()); this.m.get(ev).add(fn); return () => this.m.get(ev).delete(fn); },
+  emit(ev, d) { const s = this.m.get(ev); if (s) [...s].forEach(fn => { try { fn(d); } catch (e) { console.error(e); } }); },
+};
+
+class AppError extends Error { constructor(kind, message) { super(message); this.kind = kind; } }
+
+/* ── Fabrique d'éléments : le texte passe toujours par des nœuds texte, jamais par du HTML ── */
+function h(spec, props, ...kids) {
+  const [tag, ...cls] = spec.split('.');
+  const el = document.createElement(tag || 'div');
+  if (cls.length) el.className = cls.join(' ');
+  if (props != null && (typeof props !== 'object' || props.nodeType || Array.isArray(props))) { kids.unshift(props); props = null; }
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className += (el.className ? ' ' : '') + v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  return put(el, kids);
+}
+function put(el, kids) {
+  for (const k of kids.flat(Infinity)) {
+    if (k == null || k === false || k === true || k === '') continue;
+    el.append(k.nodeType ? k : document.createTextNode(String(k)));
+  }
+  return el;
+}
+/* Remplace le contenu d'un élément, en ignorant les valeurs vides (replaceChildren écrirait « null » ou « false »). */
+function fill(el, ...kids) { el.replaceChildren(); return put(el, kids); }
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+const ICONS = {
+  home: '<path d="M3.5 11 12 3.5l8.5 7.5"/><path d="M5.5 9.5V20h13V9.5"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  library: '<path d="M6 20.5V10a6 6 0 0 1 12 0v10.5z"/><path d="M12 4v16.5M6 13h12"/>',
+  settings: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  next: '<path d="M6 6v12l9-6z"/><path d="M18 5.5v13"/>',
+  prev: '<path d="M18 6v12l-9-6z"/><path d="M6 5.5v13"/>',
+  shuffle: '<path d="M3 7h3c2 0 3.3.9 4.4 2.7l3.2 4.6C14.7 16.1 16 17 18 17h3"/><path d="M3 17h3c1.3 0 2.3-.4 3.1-1.2M21 7h-3c-1.3 0-2.3.4-3.1 1.2"/><path d="m18.5 4.5 2.5 2.5-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/>',
+  repeat: '<path d="M4 12V9.5A2.5 2.5 0 0 1 6.5 7H20"/><path d="m17 4 3 3-3 3"/><path d="M20 12v2.5a2.5 2.5 0 0 1-2.5 2.5H4"/><path d="m7 20-3-3 3-3"/>',
+  repeat1: '<path d="M4 12V9.5A2.5 2.5 0 0 1 6.5 7H20"/><path d="m17 4 3 3-3 3"/><path d="M20 12v2.5a2.5 2.5 0 0 1-2.5 2.5H4"/><path d="m7 20-3-3 3-3"/><path d="M11.2 10.6 12.4 10v4.4"/>',
+  later: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  external: '<path d="M14 5h5v5"/><path d="m19 5-8 8"/><path d="M18 14v4a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 5 18V7.5A1.5 1.5 0 0 1 6.5 6H10"/>',
+  theatre: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M15.5 6v12"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+  pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>',
+  lock: '<rect x="5.5" y="10.5" width="13" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.5-5.5 7-5.5s6.2 1.9 7 5.5"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 5h-9A2 2 0 0 0 4.5 7v9"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+};
+function icon(name, cls) {
+  const s = document.createElementNS(SVGNS, 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('aria-hidden', 'true');
+  s.setAttribute('class', 'ic' + (cls ? ' ' + cls : ''));
+  s.innerHTML = ICONS[name] || '';
+  return s;
+}
+function markSvg() {
+  const s = document.createElementNS(SVGNS, 'svg');
+  s.setAttribute('viewBox', '0 0 22 26');
+  s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = '<path d="M1 25V11a10 10 0 0 1 20 0v14z" fill="var(--win)"/><path d="M11 1v24M1 14h20" stroke="var(--bg)" stroke-width="1.7" fill="none"/>';
+  return s;
+}
+
+/* ── Nombres, durées, dates ── */
+const nf = new Intl.NumberFormat('fr-FR');
+const nfc1 = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 });
+const nfc0 = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 0 });
+/* 1 234 → 1,2 k ; 57 600 → 58 k ; 2 300 000 → 2,3 M */
+const compact = n => { let a = Math.abs(n); while (a >= 1000) a /= 1000; return (a < 10 ? nfc1 : nfc0).format(n); };
+const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
+const tf = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+function parseDur(iso) {
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(iso || '');
+  return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : 0;
+}
+function clock(s) {
+  s = Math.max(0, Math.round(s));
+  const hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = String(s % 60).padStart(2, '0');
+  return hh ? hh + ':' + String(mm).padStart(2, '0') + ':' + ss : mm + ':' + ss;
+}
+function longDur(s) {
+  const m = Math.max(1, Math.round(s / 60));
+  if (m < 60) return m + ' min';
+  const r = m % 60;
+  return Math.floor(m / 60) + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '');
+}
+function views(n) {
+  n = Number(n);
+  if (!Number.isFinite(n)) return '';
+  if (n < 2) return n + ' vue';
+  return n < 1000 ? n + ' vues' : compact(n) + (n >= 1e6 ? ' de vues' : ' vues');
+}
+function people(n, word) {
+  n = Number(n);
+  if (!Number.isFinite(n)) return '';
+  return n < 1000 ? n + ' ' + word : compact(n) + (n >= 1e6 ? ' d’' : ' ') + word;
+}
+function countLabel(n) {
+  if (n == null) return '';
+  return n === 0 ? 'Vide' : n === 1 ? '1 vidéo' : nf.format(n) + ' vidéos';
+}
+function ago(date) {
+  const s = (new Date(date) - Date.now()) / 1000, a = Math.abs(s);
+  if (!Number.isFinite(s)) return '';
+  for (const [u, n] of [['year', 31557600], ['month', 2629800], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]]) {
+    if (a >= n) return rtf.format(Math.round(s / n), u);
+  }
+  return 'à l’instant';
+}
+const hhmm = ts => tf.format(new Date(ts));
+const qs = o => { const q = new URLSearchParams(); for (const [k, v] of Object.entries(o)) if (v != null && v !== '' && v !== false) q.set(k, v); const s = q.toString(); return s ? '?' + s : ''; };
+const setTitle = t => { document.title = t ? t + ' – Lucarne' : 'Lucarne'; };
+
+/* ── Messages ── */
+function toast(msg, { action, ms = 4500 } = {}) {
+  const host = $('#toasts');
+  const el = h('div.toast', h('span', msg));
+  if (action) el.append(h('button', { type: 'button', onclick: () => { el.remove(); action.run(); } }, action.label));
+  host.append(el);
+  while (host.children.length > 3) host.firstElementChild.remove();
+  setTimeout(() => el.remove(), action ? Math.max(ms, 7000) : ms);
+}
+function fail(e) {
+  console.warn(e);
+  const again = e && e.kind === 'auth' && cred.clientId && Lib.account;
+  toast(e && e.message ? e.message : 'Une erreur est survenue.', again ? { action: { label: 'Se reconnecter', run: connect } } : {});
+}
+
+function loadScript(src) {
+  return new Promise((ok, ko) => {
+    const s = document.createElement('script');
+    s.src = src; s.async = true;
+    s.onload = () => ok();
+    s.onerror = () => { s.remove(); ko(new AppError('network', 'Impossible de joindre ' + new URL(src).hostname + '. Vérifie ta connexion, ou un éventuel bloqueur de contenu.')); };
+    document.head.append(s);
+  });
+}
+
+/* ── Réglages ── */
+function guessRegion() { const m = /[-_]([A-Za-z]{2})\b/.exec(navigator.language || ''); return m ? m[1].toUpperCase() : 'FR'; }
+const settings = { theme: 'auto', halo: true, autonext: true, theatre: false, region: guessRegion(), clientId: '', apiKey: '', ...store.get('settings', {}) };
+const cred = {
+  get clientId() { return (settings.clientId || PRESET.clientId || '').trim(); },
+  get apiKey() { return (settings.apiKey || PRESET.apiKey || '').trim(); },
+};
+function applySettings() {
+  let light = false;
+  try { light = matchMedia('(prefers-color-scheme: light)').matches; } catch { /* vieux navigateur */ }
+  const t = settings.theme === 'auto' ? (light ? 'jour' : 'nuit') : settings.theme;
+  document.documentElement.setAttribute('data-theme', t);
+  const meta = $('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', t === 'jour' ? '#F2F3FA' : '#101229');
+  document.body.toggleAttribute('data-halo', !!settings.halo);
+  document.body.toggleAttribute('data-theatre', !!settings.theatre);
+}
+function setSetting(patch) { Object.assign(settings, patch); store.set('settings', settings); applySettings(); bus.emit('settings', patch); }
+
+/* ── Listes gardées dans ce navigateur ── */
+function listStore(key, ev, cap) {
+  const api = {
+    items: store.get(key, []),
+    has: id => api.items.some(x => x.id === id),
+    get: id => api.items.find(x => x.id === id),
+    save() { store.set(key, api.items); bus.emit(ev); },
+    add(x) { api.items = [x, ...api.items.filter(y => y.id !== x.id)].slice(0, cap); api.save(); },
+    remove(id) { api.items = api.items.filter(y => y.id !== id); api.save(); },
+  };
+  return api;
+}
+const Later = listStore('later', 'later', 500);
+const Pins = listStore('pins', 'pins', 100);
+const slim = it => ({ id: it.id, title: it.title || '', channel: it.channel || '', channelId: it.channelId || '', dur: it.dur || 0, at: Date.now() });
+
+/* Positions de lecture : pour reprendre là où tu t'étais arrêté. Oubliées après 30 jours. */
+const Resume = {
+  items: store.get('resume', []).filter(r => r && Date.now() - r.at < 30 * DAY),
+  get(id) { return this.items.find(r => r.id === id); },
+  save(item, t, d, source) {
+    if (!item || item.live || !d || d < 120) return;
+    if (t > d - 20 || t / d > 0.97) return this.drop(item.id);
+    if (t < 15) return;
+    const rec = { ...slim(item), dur: Math.round(d), t: Math.floor(t), list: source && source.kind === 'playlist' ? { id: source.id, title: source.title } : null };
+    this.items = [rec, ...this.items.filter(r => r.id !== item.id)].slice(0, 40);
+    store.set('resume', this.items);
+  },
+  drop(id) {
+    const n = this.items.length;
+    this.items = this.items.filter(r => r.id !== id);
+    if (this.items.length !== n) { store.set('resume', this.items); bus.emit('resume'); }
+  },
+  pending() { return this.items.filter(r => r.t > 30 && r.t < r.dur - 30); },
+};
+function startOf(id) { const r = Resume.get(id); return r && r.t > 30 && r.t < r.dur - 30 ? r.t : 0; }
+
+/* ── Reconnaître un lien YouTube collé ── */
+function parseT(v) {
+  if (!v) return 0;
+  if (/^\d+$/.test(v)) return +v;
+  const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(v);
+  return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+}
+function parseYouTube(input) {
+  const s = String(input || '').trim();
+  if (!s || /\s/.test(s)) return null;
+  let u = null;
+  try { u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s); } catch { /* pas une adresse */ }
+  if (u && /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i.test(u.hostname)) {
+    const list = u.searchParams.get('list') || '';
+    const t = parseT(u.searchParams.get('t') || u.searchParams.get('start'));
+    let v = null;
+    if (/youtu\.be$/i.test(u.hostname)) v = u.pathname.slice(1).split('/')[0];
+    else if (u.pathname === '/watch') v = u.searchParams.get('v');
+    else { const m = /^\/(?:embed|shorts|live|v)\/([\w-]{11})/.exec(u.pathname); if (m) v = m[1]; }
+    if (v && /^[\w-]{11}$/.test(v)) return { type: 'video', id: v, list: /^(RD|WL)/.test(list) ? '' : list, t };
+    if (u.pathname === '/playlist' && list) return { type: 'playlist', id: list };
+    let m = /^\/channel\/(UC[\w-]{22})/.exec(u.pathname);
+    if (m) return { type: 'channel', id: m[1] };
+    let path = u.pathname;
+    try { path = decodeURIComponent(path); } catch { /* chemin mal encodé */ }
+    m = /^\/(@[^/]+)/.exec(path);
+    if (m) return { type: 'channel', id: m[1] };
+    return null;
+  }
+  if (/^(PL|UU|FL|OLAK5uy_)[\w-]{10,}$/.test(s)) return { type: 'playlist', id: s };
+  if (/^UC[\w-]{22}$/.test(s) || /^@[\w.-]{3,30}$/.test(s)) return { type: 'channel', id: s };
+  return null;
+}
+function hrefOf(p) {
+  if (p.type === 'video') return '#/video/' + p.id + qs({ list: p.list, t: p.t || '' });
+  if (p.type === 'playlist') return p.id === 'LL' ? '#/jaime' : '#/playlist/' + p.id;
+  return '#/chaine/' + encodeURIComponent(p.id);
+}
+
+
+/* ── Connexion Google : Google Identity Services, modèle « jeton », lecture seule ── */
+const Auth = {
+  tok: session.get('token', null),
+  job: null,
+  timer: 0,
+  arm() {
+    clearTimeout(this.timer);
+    if (this.tok) this.timer = setTimeout(() => this.drop(), Math.max(0, this.tok.exp - 60000 - Date.now()));
+  },
+  token() { const t = this.tok; return t && t.exp - 60000 > Date.now() ? t.value : null; },
+  drop() { clearTimeout(this.timer); if (!this.tok) return; this.tok = null; session.del('token'); bus.emit('auth'); },
+  ready() { return !!(window.google && google.accounts && google.accounts.oauth2); },
+  gis() {
+    if (this.ready()) return Promise.resolve();
+    if (!this.job) {
+      this.job = loadScript('https://accounts.google.com/gsi/client')
+        .then(() => { if (!this.ready()) throw new AppError('network', 'La bibliothèque de connexion de Google ne s’est pas chargée.'); })
+        .catch(e => { this.job = null; throw e; });
+    }
+    return this.job;
+  },
+  /* La fenêtre de Google doit s'ouvrir dans le geste du clic : si la bibliothèque est prête, on ne laisse passer aucun délai. */
+  signIn() {
+    if (!cred.clientId) return Promise.reject(new AppError('setup', 'Ajoute d’abord ton ID client Google.'));
+    return this.ready() ? this.ask() : this.gis().then(() => this.ask());
+  },
+  ask() {
+    return new Promise((ok, ko) => {
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: cred.clientId,
+        scope: SCOPE,
+        callback: r => {
+          if (!r || r.error) {
+            return ko(new AppError('auth', r && r.error === 'access_denied'
+              ? 'Google a refusé l’accès. Si tu n’as rien refusé toi-même, vérifie que ton adresse figure parmi les « Test users » du projet.'
+              : 'La connexion à Google a échoué' + (r && r.error ? ' (' + r.error + ').' : '.')));
+          }
+          if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) {
+            return ko(new AppError('auth', 'Lucarne n’a pas reçu l’accès en lecture à YouTube. Recommence en laissant la case cochée.'));
+          }
+          this.tok = { value: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 };
+          session.set('token', this.tok);
+          this.arm();
+          cache.clear();
+          bus.emit('auth');
+          ok();
+        },
+        error_callback: e => ko(new AppError('auth',
+          e && e.type === 'popup_failed_to_open' ? 'Le navigateur a bloqué la fenêtre de Google. Autorise les fenêtres pop-up pour ce site, puis réessaie.'
+            : e && e.type === 'popup_closed' ? 'Fenêtre fermée avant la fin de la connexion.'
+              : 'La connexion à Google a échoué.')),
+      });
+      client.requestAccessToken(Lib.account ? { prompt: '' } : {});
+    });
+  },
+  /* Se déconnecter retire aussi l'autorisation donnée à Lucarne. */
+  signOut() {
+    const t = this.tok && this.tok.value;
+    clearTimeout(this.timer);
+    this.tok = null;
+    session.del('token');
+    cache.clear();
+    try { if (t && this.ready()) google.accounts.oauth2.revoke(t, () => {}); } catch { /* sans gravité */ }
+    Lib.forget();
+    bus.emit('auth');
+  },
+};
+
+/* ── API YouTube Data v3 ── */
+const cache = new Map();
+const flying = new Map();
+
+async function yt(path, params = {}, { auth = 'auto', ttl = 600, fresh = false } = {}) {
+  const token = Auth.token();
+  if (!token && (auth === 'token' || !cred.apiKey)) {
+    if (cred.clientId || Lib.account) throw new AppError('auth', 'Connecte ton compte Google pour voir ceci.');
+    throw new AppError('setup', 'Lucarne n’est pas encore reliée à Google.');
+  }
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v != null && v !== '') q.set(k, v);
+  const id = (token ? 't ' : 'k ') + path + '?' + q;
+  const hit = cache.get(id);
+  if (!fresh && hit && Date.now() - hit.at < ttl * 1000) return hit.data;
+  if (flying.has(id)) return flying.get(id);
+  if (!token) q.set('key', cred.apiKey);
+  const job = (async () => {
+    let res;
+    try { res = await fetch(API + path + '?' + q, token ? { headers: { Authorization: 'Bearer ' + token } } : undefined); }
+    catch { throw new AppError('network', 'Pas de réponse de YouTube. Vérifie ta connexion.'); }
+    let body = null;
+    try { body = await res.json(); } catch { /* réponse vide */ }
+    if (!res.ok) throw apiError(res.status, body);
+    if (cache.size > 400) cache.clear();
+    cache.set(id, { at: Date.now(), data: body });
+    return body;
+  })();
+  flying.set(id, job);
+  try { return await job; } finally { flying.delete(id); }
+}
+
+function apiError(status, body) {
+  const e = (body && body.error) || {};
+  const reason = (e.errors && e.errors[0] && e.errors[0].reason) || '';
+  const msg = String(e.message || '').replace(/<[^>]*>/g, '');
+  const all = reason + ' ' + (e.status || '') + ' ' + msg + ' ' + JSON.stringify(e.details || '');
+  if (status === 401) { Auth.drop(); return new AppError('auth', 'Ta session Google a expiré. Reconnecte-toi.'); }
+  if (/quotaExceeded|dailyLimitExceeded|rateLimitExceeded|RESOURCE_EXHAUSTED/i.test(all)) {
+    return new AppError('quota', 'Le quota du jour de ton projet Google est épuisé. Il repart de zéro à minuit, heure du Pacifique (vers 9 h à Paris).');
+  }
+  if (/accessNotConfigured|SERVICE_DISABLED|has not been used in project|is disabled/i.test(all)) {
+    return new AppError('config', 'L’API « YouTube Data API v3 » n’est pas activée dans ton projet Google Cloud.');
+  }
+  if (/API_KEY_HTTP_REFERRER_BLOCKED|referer/i.test(all)) {
+    return new AppError('config', 'Cette clé API refuse les appels venant de ' + location.origin + '. Ajoute cette adresse aux sites autorisés de la clé.');
+  }
+  if (/keyInvalid|API_KEY_INVALID|API key not valid/i.test(all)) return new AppError('config', 'Google refuse cette clé API. Vérifie-la dans les réglages.');
+  if (/youtubeSignupRequired/.test(all)) return new AppError('nochannel', 'Ce compte Google n’a pas encore de chaîne YouTube. Crée-la sur youtube.com, puis reconnecte-toi.');
+  if (status === 403 && /insufficient|ACCESS_TOKEN_SCOPE/i.test(all)) return new AppError('auth', 'Lucarne n’a pas l’autorisation de lire ce compte YouTube. Reconnecte-toi.');
+  if (status === 404 || /NotFound|notAccessible/i.test(reason)) return new AppError('notfound', 'Introuvable, ou réservé à son propriétaire.');
+  if (status === 403) return new AppError('forbidden', 'YouTube refuse l’accès à cette ressource.');
+  return new AppError('api', 'YouTube a répondu par une erreur' + (status ? ' (' + status + ')' : '') + '.' + (msg ? ' ' + msg : ''));
+}
+
+async function listAll(path, params, opt, cap = 200) {
+  const out = [];
+  let pageToken;
+  do {
+    const r = await yt(path, { ...params, pageToken }, opt);
+    out.push(...(r.items || []));
+    pageToken = r.nextPageToken;
+  } while (pageToken && out.length < cap);
+  return out;
+}
+
+/* ── Mise en forme des réponses ── */
+const thumbOf = (id, q) => 'https://i.ytimg.com/vi/' + id + '/' + (q || 'hq') + 'default.jpg';
+function pickThumb(t, want) {
+  if (!t) return '';
+  const order = want === 'small' ? ['default', 'medium', 'high'] : want === 'cover' ? ['high', 'medium', 'default'] : ['medium', 'high', 'default'];
+  for (const k of order) if (t[k] && t[k].url && !/no_thumbnail/.test(t[k].url)) return t[k].url;
+  return '';
+}
+function normVideo(v) {
+  const sn = v.snippet || {}, st = v.statistics || {};
+  const live = sn.liveBroadcastContent;
+  return {
+    id: v.id, title: sn.title || 'Sans titre', channel: sn.channelTitle || '', channelId: sn.channelId || '',
+    published: sn.publishedAt || '', dur: parseDur(v.contentDetails && v.contentDetails.duration),
+    live: live === 'live' || live === 'upcoming' ? live : '',
+    views: st.viewCount != null ? Number(st.viewCount) : null, description: sn.description || '',
+  };
+}
+function normItem(it) {
+  const sn = it.snippet || {}, cd = it.contentDetails || {};
+  return {
+    id: cd.videoId || (sn.resourceId && sn.resourceId.videoId) || '', title: sn.title || 'Sans titre',
+    channel: sn.videoOwnerChannelTitle || '', channelId: sn.videoOwnerChannelId || '', published: cd.videoPublishedAt || '',
+    dur: 0, live: '', views: null,
+    unavailable: !sn.videoOwnerChannelTitle && /^(deleted|private) video$/i.test(sn.title || ''),
+  };
+}
+function normPlaylist(p) {
+  const sn = p.snippet || {};
+  return {
+    id: p.id, title: sn.title || 'Sans titre', thumb: pickThumb(sn.thumbnails, 'cover'),
+    count: p.contentDetails && p.contentDetails.itemCount != null ? p.contentDetails.itemCount : null,
+    privacy: (p.status && p.status.privacyStatus) || '', owner: sn.channelTitle || '', ownerId: sn.channelId || '',
+  };
+}
+/* Les listes de playlists ne donnent pas les durées : on les demande par paquets de 50 (1 unité de quota le paquet). */
+async function enrich(items) {
+  const ids = items.filter(i => i.id && !i.unavailable).map(i => i.id);
+  for (let n = 0; n < ids.length; n += 50) {
+    const part = ids.slice(n, n + 50);
+    const r = await yt('videos', { part: 'snippet,contentDetails,statistics', id: part.join(',') });
+    const found = new Map((r.items || []).map(v => [v.id, normVideo(v)]));
+    for (const it of items) {
+      if (!part.includes(it.id)) continue;
+      const v = found.get(it.id);
+      if (!v) { it.unavailable = true; continue; }
+      it.dur = v.dur; it.views = v.views; it.live = v.live;
+      it.title = it.title || v.title; it.channel = it.channel || v.channel; it.channelId = it.channelId || v.channelId; it.published = it.published || v.published;
+    }
+  }
+  return items;
+}
+
+/* ── Listes qui se chargent page après page ── */
+function makePager(fetchPage) {
+  const p = {
+    items: [], next: undefined, done: false, busy: null, total: null,
+    more() {
+      if (p.done) return Promise.resolve(false);
+      if (!p.busy) {
+        p.busy = fetchPage(p.next).then(r => {
+          p.items.push(...r.items);
+          p.next = r.next;
+          if (r.total != null) p.total = r.total;
+          if (!r.next) p.done = true;
+          return true;
+        }).finally(() => { p.busy = null; });
+      }
+      return p.busy;
+    },
+    async all(cap = 1000) { while (!p.done && p.items.length < cap) await p.more(); return p.items; },
+  };
+  return p;
+}
+const pagers = new Map();
+function pagerFor(listId) {
+  const key = (Auth.token() ? 't ' : 'k ') + listId;
+  if (!pagers.has(key)) {
+    pagers.set(key, listId === 'LL'
+      ? makePager(async pageToken => {
+        const r = await yt('videos', { part: 'snippet,contentDetails,statistics', myRating: 'like', maxResults: 50, pageToken }, { auth: 'token' });
+        return { items: (r.items || []).map(normVideo), next: r.nextPageToken, total: r.pageInfo && r.pageInfo.totalResults };
+      })
+      : makePager(async pageToken => {
+        const r = await yt('playlistItems', { part: 'snippet,contentDetails', playlistId: listId, maxResults: 50, pageToken });
+        const items = await enrich((r.items || []).map(normItem).filter(i => i.id));
+        return { items, next: r.nextPageToken, total: r.pageInfo && r.pageInfo.totalResults };
+      }));
+  }
+  return pagers.get(key);
+}
+bus.on('auth', () => pagers.clear());
+
+async function playlistMeta(id) {
+  if (id === 'LL') return { id, title: 'J’aime', thumb: '', count: null, privacy: 'private', owner: '', ownerId: '' };
+  const own = Lib.account && Lib.account.playlists.find(p => p.id === id);
+  if (own) return own;
+  const r = await yt('playlists', { part: 'snippet,contentDetails,status', id });
+  if (!r.items || !r.items.length) throw new AppError('notfound', 'Playlist introuvable, ou réservée à son propriétaire.');
+  return normPlaylist(r.items[0]);
+}
+
+/* ── Ton compte : chaîne et playlists, gardées 30 jours au plus dans ce navigateur ── */
+const Lib = {
+  account: (() => { const a = store.get('account', null); return a && Date.now() - a.at < 30 * DAY ? a : null; })(),
+  busy: null,
+  error: null,
+  refresh() {
+    if (!this.busy) {
+      this.error = null;
+      this.busy = (async () => {
+        const [ch, pl] = await Promise.allSettled([
+          yt('channels', { part: 'snippet', mine: 'true' }, { auth: 'token', fresh: true }),
+          listAll('playlists', { part: 'snippet,contentDetails,status', mine: 'true', maxResults: 50 }, { auth: 'token', fresh: true }),
+        ]);
+        for (const r of [ch, pl]) if (r.status === 'rejected' && ['auth', 'quota', 'config', 'network'].includes(r.reason.kind)) throw r.reason;
+        const c = ch.status === 'fulfilled' && ch.value.items && ch.value.items[0];
+        this.account = {
+          at: Date.now(),
+          channel: c ? { id: c.id, title: c.snippet.title, avatar: pickThumb(c.snippet.thumbnails, 'small') } : null,
+          playlists: pl.status === 'fulfilled' ? pl.value.map(normPlaylist) : [],
+          note: c ? '' : 'Ce compte Google n’a pas encore de chaîne YouTube : crée-la sur youtube.com pour y ranger des playlists.',
+        };
+        store.set('account', this.account);
+        bus.emit('library');
+      })().catch(e => { this.error = e; bus.emit('library'); throw e; }).finally(() => { this.busy = null; });
+    }
+    return this.busy;
+  },
+  forget() { this.account = null; this.error = null; store.del('account'); bus.emit('library'); },
+  /* Les titres gardés en local (« Pour plus tard », épingles) sont rafraîchis au bout de 25 jours, ou retirés s'ils n'existent plus. */
+  async freshen() {
+    if (!Auth.token() && !cred.apiKey) return;
+    const old = x => Date.now() - (x.at || 0) > 25 * DAY;
+    const vids = Later.items.filter(old).slice(0, 50), pls = Pins.items.filter(old).slice(0, 50);
+    try {
+      if (vids.length) {
+        const r = await yt('videos', { part: 'snippet,contentDetails', id: vids.map(x => x.id).join(',') }, { fresh: true });
+        const got = new Map((r.items || []).map(v => [v.id, normVideo(v)]));
+        for (const x of vids) { const v = got.get(x.id); if (v) Object.assign(x, { title: v.title, channel: v.channel, channelId: v.channelId, dur: v.dur || x.dur }); x.at = Date.now(); }
+        Later.save();
+      }
+      if (pls.length) {
+        const r = await yt('playlists', { part: 'snippet,contentDetails,status', id: pls.map(x => x.id).join(','), maxResults: 50 }, { fresh: true });
+        const got = new Map((r.items || []).map(p => [p.id, normPlaylist(p)]));
+        for (const x of pls) { const p = got.get(x.id); if (p) Object.assign(x, { title: p.title, thumb: p.thumb, count: p.count, owner: p.owner }); x.at = Date.now(); }
+        Pins.save();
+      }
+    } catch { /* ce sera pour la prochaine fois */ }
+  },
+};
+
+
+/* ── Le lecteur : l'IFrame Player officiel de YouTube, sans rien par-dessus ── */
+const Player = {
+  api: null, ok: false, job: null, current: null, state: -1, error: null, wait: null, streak: 0, timer: 0,
+
+  script() {
+    if (!this.job) {
+      this.job = new Promise((ok, ko) => {
+        if (window.YT && YT.Player) return ok();
+        const prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => { try { if (prev) prev(); } finally { ok(); } };
+        loadScript('https://www.youtube.com/iframe_api').catch(e => { this.job = null; ko(e); });
+      });
+    }
+    return this.job;
+  },
+
+  async load(item, { start = 0 } = {}) {
+    this.current = item;
+    this.error = null;
+    $('#stage').hidden = false;
+    document.body.setAttribute('data-playing', '');
+    paintStage();
+    bus.emit('now', item);
+    try { await this.script(); }
+    catch (e) { this.error = { code: 'net', text: e.message }; bus.emit('player-error'); return; }
+    if (this.current !== item) return;                       // déjà passé à autre chose
+    if (!this.api) {
+      const vars = { autoplay: 1, playsinline: 1, rel: 0, hl: 'fr' };
+      if (start > 0) vars.start = Math.floor(start);
+      if (/^https?:/.test(location.origin)) vars.origin = location.origin;
+      this.api = new YT.Player('player', {
+        width: '100%', height: '100%', videoId: item.id, playerVars: vars,
+        events: {
+          onReady: () => {
+            this.ok = true;
+            const w = this.wait;
+            this.wait = null;
+            if (w) this.api.loadVideoById({ videoId: w.item.id, startSeconds: w.start });
+          },
+          onStateChange: e => this.onState(e.data),
+          onError: e => this.onError(e.data),
+          onPlaybackRateChange: () => bus.emit('rate'),
+        },
+      });
+    } else if (this.ok) this.api.loadVideoById({ videoId: item.id, startSeconds: start });
+    else this.wait = { item, start };
+  },
+
+  onState(s) {
+    this.state = s;
+    if (s === 1) {
+      this.streak = 0;
+      this.error = null;
+      const it = this.current;
+      if (it && !it.title) {                                // lecture sans API : le lecteur connaît le titre
+        let vd = null;
+        try { vd = this.api.getVideoData(); } catch { /* indisponible */ }
+        if (vd && vd.title) { it.title = vd.title; it.channel = it.channel || vd.author || ''; paintStage(); bus.emit('now', it); }
+      }
+      clearInterval(this.timer);
+      this.timer = setInterval(() => this.tick(), 5000);
+    } else if (s !== 3) clearInterval(this.timer);
+    if (s === 2) this.tick();
+    if (s === 0) { if (this.current) Resume.drop(this.current.id); Queue.ended(); }
+    bus.emit('player', s);
+  },
+  tick() {
+    if (!this.current || !this.ok) return;
+    let d = 0;
+    try { d = this.api.getDuration() || 0; } catch { /* pas encore prêt */ }
+    if (d && !this.current.dur) this.current.dur = Math.round(d);
+    Resume.save(this.current, this.time(), d || this.current.dur, Queue.source);
+  },
+  onError(code) {
+    const text = {
+      2: 'Cet identifiant de vidéo n’est pas valide.',
+      5: 'Le lecteur n’arrive pas à lire cette vidéo.',
+      100: 'Cette vidéo a été supprimée ou rendue privée.',
+      101: 'Son propriétaire n’autorise pas la lecture en dehors de YouTube.',
+      150: 'Son propriétaire n’autorise pas la lecture en dehors de YouTube.',
+      153: 'YouTube refuse la lecture ici : la page doit être ouverte depuis son adresse en ligne (https), pas depuis un fichier ou un aperçu.',
+    }[code] || 'Le lecteur a signalé une erreur (' + code + ').';
+    this.error = { code, text };
+    bus.emit('player-error');
+    if (code !== 153 && Queue.items.length > 1 && settings.autonext && ++this.streak <= 3) {
+      toast(text + ' Passage à la suivante.');
+      setTimeout(() => { if (this.error && this.error.code === code) Queue.next({ auto: true }); }, 2200);
+    }
+  },
+
+  time() { try { return this.ok ? this.api.getCurrentTime() || 0 : 0; } catch { return 0; } },
+  rate() { try { return this.ok ? this.api.getPlaybackRate() || 1 : 1; } catch { return 1; } },
+  seek(t) { if (this.ok) this.api.seekTo(Math.max(0, t), true); },
+  resume() { if (this.ok) this.api.playVideo(); },
+  toggle() { if (!this.ok) return; if (this.state === 1 || this.state === 3) this.api.pauseVideo(); else this.api.playVideo(); },
+  setRate(r) { if (this.ok) this.api.setPlaybackRate(r); },
+  mute() { if (!this.ok) return; if (this.api.isMuted()) this.api.unMute(); else this.api.mute(); },
+  close() {
+    clearInterval(this.timer);
+    this.tick();
+    if (this.ok) { try { this.api.stopVideo(); } catch { /* sans gravité */ } }
+    this.current = null; this.error = null; this.wait = null; this.state = -1;
+    $('#stage').hidden = true;
+    $('#halo').classList.remove('on');
+    document.body.removeAttribute('data-playing');
+    Queue.clear();
+    bus.emit('now', null);
+  },
+};
+
+function paintStage() {
+  const it = Player.current;
+  if (!it) return;
+  const a = $('#stage-title');
+  a.textContent = it.title || 'Lecture en cours';
+  a.href = videoHref(it, Queue.source);
+  const img = $('#halo-img'), halo = $('#halo'), src = thumbOf(it.id, 'mq');
+  if (img.getAttribute('src') !== src) {
+    halo.classList.remove('on');
+    img.onload = () => halo.classList.add('on');
+    img.src = src;
+  }
+}
+
+function play(item, start) {
+  const s = start != null ? start : startOf(item.id);
+  Player.load(item, { start: s });
+  if (start == null && s > 5) toast('Reprise à ' + clock(s) + '.', { action: { label: 'Depuis le début', run: () => Player.seek(0) } });
+}
+
+function videoHref(item, source) {
+  return '#/video/' + item.id + (source && source.kind === 'playlist' ? '?list=' + encodeURIComponent(source.id) : '');
+}
+
+/* Le clic sur une vidéo emporte sa liste avec lui : elle devient la file de lecture. */
+const Nav = {
+  ctx: null,
+  set(c) { this.ctx = c; },
+  take(id) { const c = this.ctx; this.ctx = null; return c && c.items[c.index] && c.items[c.index].id === id ? c : null; },
+};
+
+function mixed(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+/* ── La file de lecture ── */
+const Queue = {
+  items: [], index: -1, order: null, source: null, pager: null,
+  shuffle: store.get('shuffle', false), repeat: store.get('repeat', 'off'),
+
+  get current() { return this.items[this.index] || null; },
+  set(items, index, source, pager) {
+    this.items = items; this.index = index; this.source = source || { kind: 'solo' }; this.pager = pager || null; this.order = null;
+    if (this.shuffle && items.length > 1) this.mix();
+    bus.emit('queue');
+  },
+  clear() { this.items = []; this.index = -1; this.order = null; this.source = null; this.pager = null; bus.emit('queue'); },
+  mix() { this.order = [this.index, ...mixed(this.items.map((_, i) => i).filter(i => i !== this.index))].filter(i => i >= 0); },
+  sync() {
+    if (!this.order || this.order.length >= this.items.length) return;
+    const have = new Set(this.order);
+    this.order.push(...mixed(this.items.map((_, i) => i).filter(i => !have.has(i))));
+  },
+  pos() { return this.order ? this.order.indexOf(this.index) : this.index; },
+  at(p) { return this.order ? this.order[p] : p; },
+  sequence() { this.sync(); return this.order || this.items.map((_, i) => i); },
+
+  async step(dir, wrap) {
+    this.sync();
+    let p = this.pos() + dir;
+    for (let guard = 0; guard < 6000; guard++) {
+      if (p < 0) return -1;
+      if (p >= this.items.length) {
+        if (dir > 0 && this.pager && !this.pager.done && this.items.length < 3000) { await this.pager.more(); this.sync(); bus.emit('queue'); continue; }
+        if (wrap) { wrap = false; p = 0; continue; }
+        return -1;
+      }
+      const i = this.at(p);
+      if (!this.items[i].unavailable) return i;
+      p += dir;
+    }
+    return -1;
+  },
+  async next({ auto = false } = {}) {
+    let i;
+    try { i = await this.step(1, this.repeat === 'all'); } catch (e) { return fail(e); }
+    if (i < 0) { if (!auto) toast('C’était la dernière vidéo de la liste.'); return; }
+    this.go(i);
+  },
+  async prev() {
+    if (Player.time() > 5) return Player.seek(0);
+    const i = await this.step(-1, false);
+    if (i >= 0) this.go(i); else Player.seek(0);
+  },
+  go(i) { this.index = i; play(this.items[i]); syncUrl(); bus.emit('queue'); },
+  ended() {
+    if (this.repeat === 'one') { Player.seek(0); Player.resume(); return; }
+    if (settings.autonext) this.next({ auto: true });
+  },
+  async setShuffle(on) {
+    this.shuffle = on;
+    store.set('shuffle', on);
+    if (on) {
+      if (this.pager && !this.pager.done) { try { await this.pager.all(1000); } catch (e) { fail(e); } }
+      this.mix();
+    } else this.order = null;
+    bus.emit('queue');
+  },
+  cycleRepeat() {
+    this.repeat = { off: 'all', all: 'one', one: 'off' }[this.repeat] || 'off';
+    store.set('repeat', this.repeat);
+    bus.emit('queue');
+  },
+};
+
+/* Quand la file avance, l'adresse suit, sans ajouter d'étape à l'historique. */
+function syncUrl() {
+  const it = Queue.current;
+  if (!it || !Router.current || Router.current.name !== 'video') return;
+  const hash = videoHref(it, Queue.source);
+  if (hash === location.hash) return;
+  try { history.replaceState(null, '', hash); } catch { return; }
+  Router.current.hash = hash;
+}
+
+
+/* ── Pièces d'interface réutilisées par les écrans ── */
+function thumbEl(item, small) {
+  const t = h('span.thumb', h('img', { src: thumbOf(item.id, small ? 'mq' : 'hq'), alt: '', loading: 'lazy', decoding: 'async' }));
+  if (item.live) t.append(h('span.dur.live.num', item.live === 'live' ? 'En direct' : 'À venir'));
+  else if (item.dur) t.append(h('span.dur.num', clock(item.dur)));
+  const r = Resume.get(item.id);
+  if (r && r.dur && r.t > 30) t.append(h('span.prog', h('i', { style: 'width:' + Math.min(100, Math.round(r.t / r.dur * 100)) + '%' })));
+  return t;
+}
+
+function laterBtn(item) {
+  const b = h('button.icon-btn', { type: 'button' });
+  const paint = () => {
+    const on = Later.has(item.id);
+    const label = on ? 'Retirer de « Pour plus tard »' : 'Ajouter à « Pour plus tard »';
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    b.replaceChildren(icon(on ? 'check' : 'later'));
+  };
+  b.addEventListener('click', e => {
+    e.preventDefault();
+    if (Later.has(item.id)) { Later.remove(item.id); toast('Retirée de « Pour plus tard ».'); }
+    else { Later.add(slim(item)); toast('Ajoutée à « Pour plus tard ».'); }
+    paint();
+  });
+  paint();
+  return b;
+}
+
+/* Dans les listes, la ligne de la vidéo en cours reste repérable pendant qu'on navigue. */
+function markPlaying() {
+  const id = Player.current ? Player.current.id : '';
+  document.querySelectorAll('.row[data-vid]').forEach(r => { if (r.dataset.vid === id) r.setAttribute('aria-current', 'true'); else r.removeAttribute('aria-current'); });
+}
+
+const metaLine = it => [it.views != null && views(it.views), it.published && ago(it.published)].filter(Boolean).join(', ');
+
+/* list = { items, source, pager } : la liste d'où vient la vidéo, qui deviendra la file de lecture */
+function videoCard(item, i, list) {
+  const href = videoHref(item, list.source);
+  const go = () => Nav.set({ items: list.items, index: i, source: list.source, pager: list.pager });
+  const meta = metaLine(item);
+  return h('li.vid',
+    h('a', { href, tabindex: '-1', 'aria-hidden': 'true', onclick: go }, thumbEl(item)),
+    h('div.vid-body',
+      h('a.vid-title.clamp2', { href, onclick: go }, item.title || 'Vidéo'),
+      item.channel && (item.channelId ? h('a.vid-chan', { href: '#/chaine/' + item.channelId }, item.channel) : h('span.vid-chan', item.channel)),
+      meta && h('p.vid-meta', meta),
+      laterBtn(item)));
+}
+
+function videoRow(item, i, list, tail) {
+  const href = videoHref(item, list.source);
+  const go = () => Nav.set({ items: list.items, index: i, source: list.source, pager: list.pager });
+  return h('li.row' + (item.unavailable ? '.gone' : ''), { 'data-vid': item.id, 'aria-current': Player.current && Player.current.id === item.id ? 'true' : null },
+    h('span.row-n.num', i + 1),
+    thumbEl(item, true),
+    h('div.row-text',
+      item.unavailable ? h('span.row-title.clamp2', item.title) : h('a.row-title.clamp2', { href, onclick: go }, item.title || 'Vidéo'),
+      h('span.row-sub', item.unavailable ? 'Indisponible' : item.channel)),
+    item.unavailable ? h('span') : tail ? tail(item) : laterBtn(item));
+}
+
+function archCard(pl) {
+  return h('li', h('a.arch', { href: pl.id === 'LL' ? '#/jaime' : '#/playlist/' + pl.id },
+    h('span.arch-view' + (pl.thumb ? '' : '.unlit'), pl.thumb && h('img', { src: pl.thumb, alt: '', loading: 'lazy', decoding: 'async' })),
+    h('span.arch-title.clamp2', pl.title),
+    h('span.arch-meta', pl.privacy === 'private' && [icon('lock'), h('span.vh', 'Privée, ')], countLabel(pl.count) || pl.owner)));
+}
+
+const skGrid = n => h('ul.grid', { 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('li', h('div.sk', { style: 'aspect-ratio:16/9' }), h('div.sk', { style: 'height:14px;margin-top:12px;width:80%' }))));
+const skFacade = n => h('ul.facade', { 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('li', h('div.sk', { style: 'aspect-ratio:4/5;border-radius:999px 999px 14px 14px' }))));
+
+/* ── États : pas encore reliée, pas connecté, erreur ── */
+async function connect() {
+  if (!cred.clientId) { location.hash = '#/installation'; return; }
+  try {
+    await Auth.signIn();
+    toast('Connecté à ton compte YouTube.');
+    await Lib.refresh();
+  } catch (e) { fail(e); }
+  Router.render();
+}
+const connectBtn = label => h('button.btn', { type: 'button', onclick: connect }, label || 'Se connecter avec Google');
+
+function connectBlock() {
+  if (cred.clientId || Lib.account) {
+    return h('div.empty',
+      h('h2', Lib.account ? 'Ta session Google a expiré' : 'Connecte ton compte Google'),
+      h('p.lede', Lib.account ? 'Par sécurité, Google ne laisse une session ouverte qu’une heure. Un clic suffit pour la rouvrir.' : 'Tes playlists, tes « J’aime » et tes abonnements apparaîtront ici. Lucarne ne demande qu’un accès en lecture.'),
+      connectBtn(Lib.account ? 'Se reconnecter' : ''));
+  }
+  return h('div.empty',
+    h('h2', 'Relie Lucarne à ton compte Google'),
+    h('p.lede', 'Pour lire tes playlists, Lucarne passe par un projet Google qui t’appartient. Compte une dizaine de minutes, une seule fois.'),
+    h('a.btn', { href: '#/installation' }, 'Suivre le guide'));
+}
+
+function accountTrouble() {
+  return h('div.note.bad', h('p', Lib.error.message),
+    h('div.actions', h('button.btn.quiet', { type: 'button', onclick: () => { Lib.refresh().catch(() => {}); Router.render(); } }, 'Réessayer')));
+}
+
+function problem(e) {
+  const kind = e && e.kind;
+  if (kind === 'setup' || kind === 'auth') return connectBlock();
+  return h('div.note.bad',
+    h('p', (e && e.message) || 'Une erreur est survenue.'),
+    kind === 'config' && h('p', h('a.link', { href: '#/reglages' }, 'Ouvrir les réglages')));
+}
+
+function offlineNote() {
+  return h('div.note', { style: 'margin-bottom:28px' },
+    h('p', h('strong', EMBEDDED ? 'Ceci est un aperçu. ' : 'Tu as ouvert le fichier directement. '),
+      'Ici, YouTube et Google bloquent la lecture et la connexion : Lucarne doit être en ligne, à une adresse https, pour fonctionner.'),
+    h('p', h('a.link', { href: '#/installation' }, 'Voir comment la mettre en ligne')));
+}
+
+function openLinkForm() {
+  const input = h('input.input', { id: 'lien', type: 'text', inputmode: 'url', placeholder: 'https://www.youtube.com/watch?v=…', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  return h('form.open-link', {
+    onsubmit: e => {
+      e.preventDefault();
+      const p = parseYouTube(input.value);
+      if (!p) return toast('Je ne reconnais pas de lien YouTube ici.');
+      input.value = '';
+      location.hash = hrefOf(p);
+    },
+  },
+  h('label.meta', { for: 'lien' }, 'Ouvrir un lien YouTube : vidéo, playlist ou chaîne'),
+  h('div.search', h('div.search-box', icon('link'), input), h('button.btn.quiet', { type: 'submit' }, 'Ouvrir')));
+}
+
+/* Charge la page suivante quand on approche du bas de la liste ; le bouton reste là si le défilement ne suffit pas. */
+function autoMore(ctx, pager, onPage) {
+  const btn = h('button.btn.quiet', { type: 'button' }, 'Afficher la suite');
+  const box = h('div.more', { hidden: pager.done || null }, btn);
+  let io = null;
+  const load = async () => {
+    if (pager.done || btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = 'Chargement…';
+    const before = pager.items.length;
+    try { await pager.more(); if (!ctx.stale()) onPage(before); }
+    catch (e) { if (!ctx.stale()) fail(e); }
+    btn.disabled = false;
+    btn.textContent = 'Afficher la suite';
+    box.hidden = pager.done;
+    if (io && !pager.done) { io.unobserve(box); io.observe(box); }
+  };
+  btn.addEventListener('click', load);
+  if ('IntersectionObserver' in window) {
+    io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) load(); }, { rootMargin: '700px' });
+    io.observe(box);
+    ctx.onLeave(() => io.disconnect());
+  }
+  return box;
+}
+
+/* Description d'une vidéo : liens cliquables, liens YouTube ouverts dans Lucarne, minutages qui déplacent la lecture. */
+function richText(text, onTime) {
+  const out = document.createDocumentFragment();
+  const re = /(https?:\/\/[^\s<>"']+)|(^|[\s(\[])((?:\d{1,2}:)?[0-5]?\d:[0-5]\d)(?![\d:])/gm;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    out.append(text.slice(last, m.index));
+    if (m[1]) {
+      const url = m[1].replace(/[),.;:!?\]]+$/, '');
+      re.lastIndex = m.index + url.length;
+      const yt = parseYouTube(url);
+      const label = url.length > 64 ? url.slice(0, 61) + '…' : url;
+      out.append(yt ? h('a', { href: hrefOf(yt) }, label) : h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, label));
+    } else {
+      const secs = m[3].split(':').reduce((a, b) => a * 60 + Number(b), 0);
+      out.append(m[2], h('button', { type: 'button', onclick: () => onTime(secs) }, m[3]));
+    }
+    last = re.lastIndex;
+  }
+  out.append(text.slice(last));
+  return out;
+}
+
+const WINDOW_SVG = '<svg viewBox="0 0 200 250" role="img" aria-label="Une lucarne éclairée dans la nuit">'
+  + '<defs><linearGradient id="lueur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE596"/><stop offset=".55" stop-color="#FFD15C"/><stop offset="1" stop-color="#FFA75C"/></linearGradient></defs>'
+  + '<path d="M6 244V100a94 94 0 0 1 188 0v144z" fill="url(#lueur)"/>'
+  + '<path d="M100 6v238M6 136h188" stroke="var(--bg)" stroke-width="7" fill="none"/></svg>';
+
+
+/* ── Accueil ── */
+const section = (title, href, body) => h('section.block', h('div.head', h('h2.sec', title), href && h('a.link', { href }, 'Tout voir')), body);
+
+function welcome() {
+  const win = h('div.window');
+  win.innerHTML = WINDOW_SVG;
+  return h('section.welcome',
+    win,
+    h('div.welcome-text',
+      h('h1.title', 'Une fenêtre plus calme sur tes vidéos.'),
+      h('p.lede', 'Lucarne lit YouTube avec son lecteur officiel, sans fil de recommandations ni commentaires autour. Tes playlists, une file d’attente, la vidéo.'),
+      h('a.btn', { href: '#/installation' }, 'Relier mon compte Google'),
+      openLinkForm()));
+}
+
+function resumeBlock(list) {
+  const first = list[0], rest = list.slice(1);
+  const href = '#/video/' + first.id + qs({ list: first.list && first.list.id, t: first.t });
+  const sec = section('Reprendre', '',
+    h('div.resume',
+      h('a.resume-win', { href, tabindex: '-1', 'aria-hidden': 'true' },
+        h('img.glow', { src: thumbOf(first.id, 'mq'), alt: '' }),
+        h('span.thumb', h('img', { src: thumbOf(first.id, 'hq'), alt: '' }),
+          h('span.prog', h('i', { style: 'width:' + Math.round(first.t / first.dur * 100) + '%' })))),
+      h('div.resume-text',
+        h('h3.resume-title', first.title || 'Vidéo'),
+        h('p.meta', first.channel, first.list && [first.channel ? ', dans ' : 'Dans ', h('a.link', { href: '#/playlist/' + first.list.id }, first.list.title)]),
+        h('p.meta', 'Il reste ' + longDur(first.dur - first.t) + '.'),
+        h('div.actions', { style: 'margin-top:6px' },
+          h('a.btn', { href }, icon('play', 'solid'), 'Reprendre à ' + clock(first.t)),
+          h('button.btn.line', { type: 'button', onclick: () => Resume.drop(first.id) }, 'Oublier')))));
+  if (rest.length) {
+    const from = { items: rest, source: { kind: 'list', title: 'À reprendre' } };
+    sec.append(h('ul.grid', { style: 'margin-top:32px' }, rest.map((it, i) => videoCard(it, i, from))));
+  }
+  return sec;
+}
+
+function viewHome(ctx) {
+  const again = () => Router.render();
+  for (const ev of ['auth', 'library', 'resume', 'later', 'pins']) ctx.onLeave(bus.on(ev, again));
+  const root = h('div', h('h1.vh', 'Accueil'), h('a.brand.top', { href: '#/' }, markSvg(), 'Lucarne'));
+  if (!HOSTED) root.append(offlineNote());
+  const acct = Lib.account, token = Auth.token();
+  const pending = Resume.pending().slice(0, 5);
+  if (!cred.clientId && !cred.apiKey && !acct && !pending.length && !Later.items.length && !Pins.items.length) {
+    root.append(welcome());
+    return root;
+  }
+  if (pending.length) root.append(resumeBlock(pending));
+  if (acct && acct.playlists.length) root.append(section('Tes playlists', '#/bibliotheque', h('ul.facade.scroll', acct.playlists.slice(0, 16).map(p => archCard(p)))));
+  else if (token && !acct) root.append(section('Tes playlists', '', Lib.error ? accountTrouble() : skFacade(6)));
+  else if (token) root.append(h('section.block', h('div.empty', h('h2', 'Pas encore de playlist'), h('p.lede', acct.note || 'Les playlists que tu crées sur YouTube apparaîtront ici.'))));
+  else root.append(h('section.block', connectBlock()));
+  if (Later.items.length) {
+    const from = { items: Later.items, source: { kind: 'later', title: 'Pour plus tard' } };
+    root.append(section('Pour plus tard', '#/plus-tard', h('ul.grid', Later.items.slice(0, 8).map((it, i) => videoCard(it, i, from)))));
+  }
+  if (Pins.items.length) root.append(section('Épinglées', '', h('ul.facade.scroll', Pins.items.map(p => archCard(p)))));
+  root.append(h('section.block', openLinkForm()));
+  return root;
+}
+
+/* ── Explorer : recherche, et ce qui est populaire quand le champ est vide ── */
+function viewExplore(ctx) {
+  const q = (ctx.q.get('q') || '').trim(), type = ctx.q.get('type') || 'video', cat = ctx.q.get('cat') || '';
+  const input = h('input.input', { id: 'q', name: 'q', type: 'search', value: q, placeholder: 'Rechercher, ou coller un lien YouTube', autocomplete: 'off', enterkeyhint: 'search', 'aria-label': 'Rechercher sur YouTube' });
+  const form = h('form.search', {
+    role: 'search',
+    onsubmit: e => {
+      e.preventDefault();
+      const v = input.value.trim();
+      if (!v) return;
+      const p = parseYouTube(v);
+      location.hash = p ? hrefOf(p) : '#/explorer' + qs({ q: v, type: type === 'video' ? '' : type });
+    },
+  }, h('div.search-box', icon('search'), input), h('button.btn.swap', { type: 'submit', 'aria-label': 'Rechercher' }, icon('search'), h('span', 'Rechercher')));
+  const out = h('div.block');
+  if (q) { setTitle(q); searchInto(out, ctx, q, type); } else trendingInto(out, ctx, cat);
+  return h('div', h('h1.vh', 'Explorer'), form, out);
+}
+
+function searchInto(out, ctx, q, type) {
+  const chip = (t, label) => h('a.chip', { href: '#/explorer' + qs({ q, type: t === 'video' ? '' : t }), 'aria-current': type === t ? 'true' : null }, label);
+  const results = h('div', { style: 'margin-top:22px' }, type === 'video' ? skGrid(8) : skFacade(6));
+  const moreBtn = h('button.btn.quiet', { type: 'button' }, 'Plus de résultats');
+  const more = h('div.more', { hidden: true }, moreBtn);
+  out.append(h('div.chips', chip('video', 'Vidéos'), chip('playlist', 'Playlists'), chip('channel', 'Chaînes')), results, more);
+  const items = [], from = { items, source: { kind: 'list', title: 'Résultats pour « ' + q + ' »' } };
+  const holder = h(type === 'video' ? 'ul.grid' : type === 'playlist' ? 'ul.facade' : 'ul.subs');
+  let next, first = true;
+  const page = async () => {
+    moreBtn.disabled = true;
+    try {
+      const r = await yt('search', { part: 'snippet', q, type, maxResults: 24, regionCode: settings.region, safeSearch: 'moderate', pageToken: next }, { ttl: 1800 });
+      const ids = (r.items || []).map(x => x.id && (x.id.videoId || x.id.playlistId || x.id.channelId)).filter(Boolean);
+      let cards = [];
+      if (ids.length && type === 'video') {
+        const d = await yt('videos', { part: 'snippet,contentDetails,statistics', id: ids.join(',') }, { ttl: 1800 });
+        const got = new Map((d.items || []).map(v => [v.id, normVideo(v)]));
+        const batch = ids.map(id => got.get(id)).filter(Boolean), base = items.length;
+        items.push(...batch);
+        cards = batch.map((it, i) => videoCard(it, base + i, from));
+      } else if (ids.length && type === 'playlist') {
+        const d = await yt('playlists', { part: 'snippet,contentDetails,status', id: ids.join(','), maxResults: 50 }, { ttl: 1800 });
+        const got = new Map((d.items || []).map(p => [p.id, normPlaylist(p)]));
+        cards = ids.map(id => got.get(id)).filter(Boolean).map(p => archCard(p));
+      } else if (ids.length) {
+        const d = await yt('channels', { part: 'snippet,statistics', id: ids.join(','), maxResults: 50 }, { ttl: 1800 });
+        const got = new Map((d.items || []).map(c => [c.id, c]));
+        cards = ids.map(id => got.get(id)).filter(Boolean).map(c => subCard(c.id, c.snippet.title, pickThumb(c.snippet.thumbnails, 'small')));
+      }
+      if (ctx.stale()) return;
+      if (first) { results.replaceChildren(cards.length ? holder : h('p.lede', 'Aucun résultat pour « ' + q + ' ».')); first = false; }
+      holder.append(...cards);
+      next = r.nextPageToken;
+      more.hidden = !next || !cards.length;
+    } catch (e) {
+      if (ctx.stale()) return;
+      if (first) results.replaceChildren(problem(e)); else fail(e);
+    }
+    moreBtn.disabled = false;
+  };
+  moreBtn.addEventListener('click', page);
+  page();
+}
+
+async function trendingInto(out, ctx, cat) {
+  const cats = [['', 'Tout'], ['10', 'Musique'], ['20', 'Jeux vidéo'], ['17', 'Sport'], ['23', 'Humour'], ['28', 'Sciences et tech'], ['25', 'Actualités']];
+  const results = h('div', { style: 'margin-top:22px' }, skGrid(8));
+  out.append(
+    h('div.head', h('h2.sec', 'Populaire en ce moment')),
+    h('div.chips', cats.map(([id, label]) => h('a.chip', { href: '#/explorer' + qs({ cat: id }), 'aria-current': cat === id ? 'true' : null }, label))),
+    results);
+  try {
+    const r = await yt('videos', { part: 'snippet,contentDetails,statistics', chart: 'mostPopular', regionCode: settings.region, videoCategoryId: cat, maxResults: 24 }, { ttl: 1800 });
+    if (ctx.stale()) return;
+    const items = (r.items || []).map(normVideo), from = { items, source: { kind: 'list', title: 'Populaire en ce moment' } };
+    results.replaceChildren(items.length ? h('ul.grid', items.map((it, i) => videoCard(it, i, from))) : h('p.lede', 'Pas de classement à afficher ici pour le moment.'));
+  } catch (e) {
+    if (ctx.stale()) return;
+    results.replaceChildren(['notfound', 'api', 'forbidden'].includes(e.kind) ? h('p.lede', 'Pas de classement pour cette catégorie dans ta région.') : problem(e));
+  }
+}
+
+/* ── Bibliothèque ── */
+const subCard = (id, title, thumb) => h('li', h('a.sub', { href: '#/chaine/' + id },
+  thumb ? h('img.avatar', { src: thumb, alt: '', loading: 'lazy', decoding: 'async' }) : h('span.avatar'),
+  h('span.clamp2', title)));
+
+function viewLibrary(ctx) {
+  const again = () => Router.render();
+  for (const ev of ['auth', 'library', 'pins']) ctx.onLeave(bus.on(ev, again));
+  const acct = Lib.account, token = Auth.token();
+  const root = h('div',
+    h('h1.title', 'Bibliothèque'),
+    h('div.actions', { style: 'margin-top:18px' },
+      h('a.chip', { href: '#/plus-tard' }, 'Pour plus tard' + (Later.items.length ? ' (' + Later.items.length + ')' : '')),
+      (token || acct) && h('a.chip', { href: '#/jaime' }, 'J’aime')));
+  if (!token) root.append(h('section.block', connectBlock()));
+  if (acct) root.append(section('Playlists', '', acct.playlists.length ? h('ul.facade', acct.playlists.map(p => archCard(p))) : h('p.lede', acct.note || 'Les playlists que tu crées sur YouTube apparaîtront ici.')));
+  else if (token) root.append(section('Playlists', '', Lib.error ? accountTrouble() : skFacade(6)));
+  if (Pins.items.length) root.append(section('Épinglées', '', h('ul.facade', Pins.items.map(p => archCard(p)))));
+  if (token) {
+    const box = h('ul.subs');
+    root.append(section('Abonnements', '', box));
+    listAll('subscriptions', { part: 'snippet', mine: 'true', maxResults: 50, order: 'alphabetical' }, { auth: 'token', ttl: 1800 }, 300).then(list => {
+      if (ctx.stale()) return;
+      if (!list.length) return box.replaceWith(h('p.lede', 'Aucun abonnement sur ce compte.'));
+      box.append(...list.map(s => subCard(s.snippet.resourceId.channelId, s.snippet.title, pickThumb(s.snippet.thumbnails, 'small'))));
+    }).catch(e => { if (!ctx.stale()) box.replaceWith(problem(e)); });
+  }
+  return root;
+}
+
+/* ── Une playlist (et « J'aime », qui se lit de la même façon) ── */
+function viewPlaylist(ctx, id) {
+  const likes = id === 'LL';
+  const head = h('div.pl-head'), body = h('div', h('div.sk', { style: 'height:72px;margin-bottom:10px' }), h('div.sk', { style: 'height:72px' }));
+  const info = h('p.meta'), ol = h('ol.rows');
+  const source = { kind: 'playlist', id, title: 'Playlist' };
+  let pager = null;
+  let meta = likes ? { id, title: 'J’aime', thumb: '', count: null, privacy: 'private', owner: '', ownerId: '' }
+    : (Lib.account && Lib.account.playlists.find(p => p.id === id)) || Pins.get(id) || null;
+
+  const paintInfo = () => {
+    const n = pager && pager.total != null ? pager.total : meta && meta.count;
+    const parts = [countLabel(n)];
+    if (pager && pager.done) {
+      const total = pager.items.reduce((s, x) => s + (x.unavailable ? 0 : x.dur || 0), 0);
+      if (total) parts.push(longDur(total) + ' en tout');
+    }
+    info.textContent = parts.filter(Boolean).join(', ');
+  };
+  const playAll = async shuffle => {
+    if (!pager) return;
+    try {
+      if (!pager.items.length && !pager.done) await pager.more();
+      if (shuffle && !pager.done) { toast('Je parcours toute la liste pour bien la mélanger…'); await pager.all(1000); }
+      const ok = pager.items.map((x, i) => (x.unavailable ? -1 : i)).filter(i => i >= 0);
+      if (!ok.length) return toast('Rien à lire dans cette liste.');
+      const index = shuffle ? ok[Math.floor(Math.random() * ok.length)] : ok[0];
+      Queue.shuffle = shuffle;
+      store.set('shuffle', shuffle);
+      Nav.set({ items: pager.items, index, source, pager });
+      location.hash = videoHref(pager.items[index], source);
+    } catch (e) { fail(e); }
+  };
+  const paintHead = () => {
+    const m = meta || { title: 'Playlist', thumb: '', owner: '', ownerId: '' };
+    source.title = m.title;
+    setTitle(m.title);
+    const mine = likes || (Lib.account && Lib.account.playlists.some(p => p.id === id));
+    const pin = h('button.btn.line', {
+      type: 'button',
+      onclick: () => {
+        if (Pins.has(id)) { Pins.remove(id); toast('Retirée de tes épingles.'); }
+        else { Pins.add({ id, title: m.title, thumb: m.thumb, count: m.count, owner: m.owner, privacy: m.privacy, at: Date.now() }); toast('Épinglée dans ta bibliothèque.'); }
+        paintHead();
+      },
+    }, icon('pin'), Pins.has(id) ? 'Épinglée' : 'Épingler');
+    head.replaceChildren(
+      h('span.arch-view' + (m.thumb ? '' : '.unlit'), m.thumb && h('img', { src: m.thumb, alt: '' })),
+      h('div.pl-info',
+        h('h1.title', m.title),
+        m.owner && !mine && h('p.meta', 'Par ', m.ownerId ? h('a.link', { href: '#/chaine/' + m.ownerId }, m.owner) : m.owner),
+        info,
+        h('div.actions', { style: 'margin-top:8px' },
+          h('button.btn', { type: 'button', onclick: () => playAll(false) }, icon('play', 'solid'), 'Lire'),
+          h('button.btn.quiet', { type: 'button', onclick: () => playAll(true) }, icon('shuffle'), 'Aléatoire'),
+          !mine && meta && pin,
+          !likes && h('a.btn.line', { href: 'https://www.youtube.com/playlist?list=' + encodeURIComponent(id), target: '_blank', rel: 'noopener' }, 'Ouvrir sur YouTube', icon('external')))));
+    paintInfo();
+  };
+  paintHead();
+
+  (async () => {
+    try {
+      pager = pagerFor(id);
+      const list = { items: pager.items, source, pager };
+      const addRows = from => { for (let i = from; i < pager.items.length; i++) ol.append(videoRow(pager.items[i], i, list)); paintInfo(); };
+      if (!meta) playlistMeta(id).then(m => { meta = m; if (!ctx.stale()) paintHead(); }).catch(() => {});
+      if (!pager.items.length && !pager.done) await pager.more();
+      if (ctx.stale()) return;
+      if (!pager.items.length) return body.replaceChildren(h('p.lede', 'Cette liste est vide.'));
+      body.replaceChildren(ol, autoMore(ctx, pager, addRows));
+      addRows(0);
+    } catch (e) { if (!ctx.stale()) body.replaceChildren(problem(e)); }
+  })();
+  return h('div', head, body);
+}
+
+/* ── Pour plus tard : une liste qui ne vit que dans ce navigateur ── */
+function viewLater(ctx) {
+  ctx.onLeave(bus.on('later', () => Router.render()));
+  setTitle('Pour plus tard');
+  const items = Later.items;
+  const root = h('div', h('h1.title', 'Pour plus tard'));
+  if (!items.length) {
+    root.append(h('p.lede', { style: 'margin-top:14px' }, 'Rien ici pour le moment. Le bouton en forme d’horloge, à côté d’une vidéo, la range dans cette liste. YouTube ne donne pas accès à ta liste « À regarder plus tard » : celle-ci est donc propre à Lucarne, et reste dans ce navigateur.'));
+    return root;
+  }
+  const source = { kind: 'later', title: 'Pour plus tard' }, list = { items, source };
+  const total = items.reduce((s, x) => s + (x.dur || 0), 0);
+  const start = shuffle => () => {
+    const index = shuffle ? Math.floor(Math.random() * items.length) : 0;
+    Queue.shuffle = shuffle;
+    store.set('shuffle', shuffle);
+    Nav.set({ items, index, source });
+    location.hash = videoHref(items[index], source);
+  };
+  const remove = x => h('button.icon-btn', { type: 'button', 'aria-label': 'Retirer de la liste', title: 'Retirer de la liste', onclick: () => Later.remove(x.id) }, icon('x'));
+  root.append(
+    h('p.meta', { style: 'margin-top:8px' }, [countLabel(items.length), total && longDur(total) + ' en tout'].filter(Boolean).join(', ')),
+    h('div.actions', { style: 'margin:18px 0 24px' },
+      h('button.btn', { type: 'button', onclick: start(false) }, icon('play', 'solid'), 'Lire'),
+      h('button.btn.quiet', { type: 'button', onclick: start(true) }, icon('shuffle'), 'Aléatoire')),
+    h('ol.rows', items.map((it, i) => videoRow(it, i, list, remove))));
+  return root;
+}
+
+/* ── Une chaîne : ses vidéos, ses playlists ── */
+function viewChannel(ctx, raw) {
+  let key = raw;
+  try { key = decodeURIComponent(raw); } catch { /* garde la valeur brute */ }
+  const tab = ctx.q.get('tab') || 'videos';
+  const head = h('div.chan-head', h('div.sk.avatar'), h('div', h('div.sk', { style: 'height:34px;width:min(100%,280px)' })));
+  const body = h('div');
+  (async () => {
+    try {
+      const r = await yt('channels', { part: 'snippet,contentDetails,statistics', ...(key.startsWith('@') ? { forHandle: key } : { id: key }) }, { ttl: 1800 });
+      if (ctx.stale()) return;
+      const c = r.items && r.items[0];
+      if (!c) throw new AppError('notfound', 'Chaîne introuvable.');
+      const st = c.statistics || {};
+      setTitle(c.snippet.title);
+      head.replaceChildren(
+        h('img.avatar', { src: pickThumb(c.snippet.thumbnails), alt: '' }),
+        h('div',
+          h('h1.title', c.snippet.title),
+          h('p.meta', [!st.hiddenSubscriberCount && st.subscriberCount != null && people(st.subscriberCount, 'abonnés'), st.videoCount != null && countLabel(Number(st.videoCount))].filter(Boolean).join(', '))),
+        h('a.btn.line', { href: 'https://www.youtube.com/channel/' + c.id, target: '_blank', rel: 'noopener' }, 'Ouvrir sur YouTube', icon('external')));
+      const base = '#/chaine/' + encodeURIComponent(key);
+      const results = h('div', { style: 'margin-top:24px' });
+      body.append(
+        h('div.chips',
+          h('a.chip', { href: base, 'aria-current': tab === 'videos' ? 'true' : null }, 'Vidéos'),
+          h('a.chip', { href: base + '?tab=playlists', 'aria-current': tab === 'playlists' ? 'true' : null }, 'Playlists')),
+        results);
+      if (tab === 'playlists') {
+        results.append(skFacade(6));
+        const list = await listAll('playlists', { part: 'snippet,contentDetails,status', channelId: c.id, maxResults: 50 }, { ttl: 1800 }, 200);
+        if (ctx.stale()) return;
+        results.replaceChildren(list.length ? h('ul.facade', list.map(p => archCard(normPlaylist(p)))) : h('p.lede', 'Cette chaîne n’a pas de playlist publique.'));
+        return;
+      }
+      const uploads = c.contentDetails && c.contentDetails.relatedPlaylists && c.contentDetails.relatedPlaylists.uploads;
+      if (!uploads) return results.append(h('p.lede', 'Cette chaîne n’a pas encore publié de vidéo.'));
+      results.append(skGrid(8));
+      const pager = pagerFor(uploads);
+      const from = { items: pager.items, source: { kind: 'playlist', id: uploads, title: 'Vidéos de ' + c.snippet.title }, pager };
+      const grid = h('ul.grid');
+      const add = n => { for (let i = n; i < pager.items.length; i++) if (!pager.items[i].unavailable) grid.append(videoCard(pager.items[i], i, from)); };
+      if (!pager.items.length && !pager.done) await pager.more();
+      if (ctx.stale()) return;
+      if (!pager.items.length) return results.replaceChildren(h('p.lede', 'Cette chaîne n’a pas encore publié de vidéo.'));
+      results.replaceChildren(grid, autoMore(ctx, pager, add));
+      add(0);
+    } catch (e) {
+      if (ctx.stale()) return;
+      if (e.kind === 'notfound' && !body.childElementCount) head.replaceChildren();
+      body.append(problem(e));
+    }
+  })();
+  return h('div', head, body);
+}
+
+
+/* ── Lecture : la vidéo, ses commandes, et le programme qui suit ── */
+async function adoptList(listId, videoId) {
+  /* Arrivée par un lien « vidéo + playlist » : la vidéo démarre tout de suite, la playlist la rejoint ensuite. */
+  const still = () => Queue.current && Queue.current.id === videoId && Queue.source && Queue.source.kind === 'solo';
+  try {
+    const pager = pagerFor(listId);
+    let i = pager.items.findIndex(x => x.id === videoId);
+    for (let n = 0; i < 0 && !pager.done && n < 12; n++) { await pager.more(); i = pager.items.findIndex(x => x.id === videoId); }
+    if (i < 0 || !still()) return;
+    let title = 'Playlist';
+    try { title = (await playlistMeta(listId)).title; } catch { /* le titre attendra */ }
+    if (!still()) return;
+    pager.items[i] = Object.assign(Queue.current, pager.items[i]);
+    Queue.set(pager.items, i, { kind: 'playlist', id: listId, title }, pager);
+    paintStage();
+  } catch { /* la vidéo reste seule dans la file */ }
+}
+
+function viewWatch(ctx, id) {
+  const info = h('div.watch-info'), queueBox = h('aside.watch-queue', { 'aria-label': 'File de lecture' });
+  const want = ctx.q.get('t');
+  const picked = Nav.take(id);
+  if (picked) {
+    if (Player.current && Player.current.id === id) picked.items[picked.index] = Object.assign(Player.current, picked.items[picked.index]);
+    Queue.set(picked.items, picked.index, picked.source, picked.pager);
+    if (!Player.current || Player.current.id !== id) play(Queue.current, want ? Number(want) : undefined);
+  } else if (!Queue.current || Queue.current.id !== id) {
+    const known = Resume.get(id) || Later.get(id) || {};
+    const item = { id, title: known.title || '', channel: known.channel || '', channelId: known.channelId || '', dur: known.dur || 0, live: '', views: null, published: '' };
+    Queue.set([item], 0, { kind: 'solo' });
+    play(item, want ? Number(want) : undefined);
+    const list = ctx.q.get('list');
+    if (list && !/^(RD|WL)/.test(list)) adoptList(list, id);
+  }
+
+  const alertBox = h('div.watch-alert', { hidden: true }), title = h('h1.watch-title'), by = h('div.watch-by'), controls = h('div.controls'), descBox = h('div');
+  const endEl = h('span.meta.num');
+  info.append(alertBox, title, by, controls, descBox);
+  let detailFor = null;
+  const FAR = 20 * 3600e3;
+  const now = () => Queue.current || Player.current;
+
+  const paintText = () => {
+    const it = now();
+    if (!it) return;
+    const meta = metaLine(it);
+    title.textContent = it.title || 'Chargement…';
+    fill(by, it.channel && (it.channelId ? h('a', { href: '#/chaine/' + it.channelId }, it.channel) : h('span', it.channel)), meta && h('span.meta', meta),
+      h('a.out', { href: 'https://www.youtube.com/watch?v=' + it.id, target: '_blank', rel: 'noopener' }, 'Voir sur YouTube', icon('external')));
+    setTitle(it.title);
+  };
+  const paintDesc = text => {
+    if (!text) return fill(descBox);
+    const p = h('p.desc.shut', richText(text, s => Player.seek(s)));
+    const btn = h('button.desc-more', { type: 'button', 'aria-expanded': 'false' }, 'Lire la suite');
+    btn.addEventListener('click', () => {
+      const open = !p.classList.toggle('shut');
+      btn.setAttribute('aria-expanded', String(open));
+      btn.textContent = open ? 'Réduire' : 'Lire la suite';
+    });
+    fill(descBox, p, (text.length > 200 || text.split('\n').length > 3) && btn);
+  };
+  const paintAlert = () => {
+    const er = Player.error, it = now();
+    alertBox.hidden = !er;
+    if (!er) return;
+    fill(alertBox, h('div.note.bad', h('p', er.text),
+      (er.code === 101 || er.code === 150) && it && h('p', h('a.link', { href: 'https://www.youtube.com/watch?v=' + it.id, target: '_blank', rel: 'noopener' }, 'La regarder sur YouTube'))));
+  };
+  const paintControls = () => {
+    const it = now(), many = Queue.items.length > 1;
+    const btn = (name, label, run, o = {}) => h('button.icon-btn' + (o.cls || ''), { type: 'button', 'aria-label': label, title: label, 'aria-pressed': o.pressed == null ? null : String(o.pressed), onclick: run }, icon(name, o.solid && 'solid'));
+    const rate = Player.rate();
+    const speed = h('select.speed', { 'aria-label': 'Vitesse de lecture', title: 'Vitesse de lecture', onchange: e => Player.setRate(Number(e.target.value)) },
+      [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => h('option', { value: r, selected: Math.abs(rate - r) < 0.01 || null }, '×' + String(r).replace('.', ','))));
+    const loop = { off: 'Répétition : désactivée', all: 'Répétition : toute la liste', one: 'Répétition : cette vidéo' }[Queue.repeat];
+    fill(controls,
+      many && btn('prev', 'Vidéo précédente', () => Queue.prev(), { cls: '.big', solid: true }),
+      many && btn('next', 'Vidéo suivante', () => Queue.next(), { cls: '.big', solid: true }),
+      many && btn('shuffle', 'Lecture aléatoire', () => Queue.setShuffle(!Queue.shuffle), { pressed: Queue.shuffle }),
+      btn(Queue.repeat === 'one' ? 'repeat1' : 'repeat', loop, () => Queue.cycleRepeat(), { pressed: Queue.repeat !== 'off' }),
+      speed,
+      h('span.gap'),
+      it && laterBtn(it),
+      many && btn('theatre', 'Mode cinéma', () => setSetting({ theatre: !settings.theatre }), { cls: '.wide', pressed: !!settings.theatre }));
+  };
+  const paintTimes = () => {
+    const rows = queueBox.querySelectorAll('.queue > .row');
+    if (!rows.length) return;
+    const seq = Queue.sequence(), pos = Queue.pos(), rate = Player.rate() || 1, cur = Queue.current;
+    let known = !!(cur && cur.dur && !cur.live);
+    let t = Date.now() + (known ? Math.max(0, cur.dur - Player.time()) / rate * 1000 : 0);
+    for (let p = pos + 1; p < seq.length && p < rows.length; p++) {
+      const it = Queue.items[seq[p]], cell = rows[p].firstElementChild;
+      if (it.unavailable) { cell.textContent = ''; continue; }
+      cell.textContent = known && t - Date.now() < FAR ? hhmm(t) : '';
+      if (it.dur && !it.live) t += it.dur / rate * 1000; else known = false;
+    }
+    const open = Queue.repeat !== 'off' || (Queue.pager && !Queue.pager.done);
+    const left = t - Date.now();
+    endEl.textContent = !known || open ? '' : left < FAR ? 'Fin vers ' + hhmm(t) : 'Encore ' + longDur(left / 1000);
+  };
+  const paintQueue = () => {
+    const solo = Queue.items.length <= 1;
+    document.body.toggleAttribute('data-solo', solo);
+    queueBox.hidden = solo;
+    if (solo) return fill(queueBox);
+    const seq = Queue.sequence(), pos = Queue.pos(), src = Queue.source || {};
+    const list = h('ol.rows.queue');
+    seq.forEach((i, p) => {
+      const it = Queue.items[i], cur = p === pos;
+      const pick = e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); if (!cur) Queue.go(i); };
+      list.append(h('li.row' + (it.unavailable ? '.gone' : '') + (p < pos ? '.past' : ''), { 'aria-current': cur ? 'true' : null },
+        h('span.row-n.num', cur && [icon('play', 'solid'), h('span.vh', 'En cours')]),
+        thumbEl(it, true),
+        h('div.row-text',
+          it.unavailable ? h('span.row-title.clamp2', it.title) : h('a.row-title.clamp2', { href: videoHref(it, src), onclick: pick }, it.title || 'Vidéo'),
+          h('span.row-sub', it.unavailable ? 'Indisponible' : it.channel))));
+    });
+    const more = Queue.pager && !Queue.pager.done && h('button.btn.quiet.queue-more', {
+      type: 'button',
+      onclick: async e => {
+        e.currentTarget.disabled = true;
+        try { await Queue.pager.more(); bus.emit('queue'); } catch (er) { fail(er); }
+      },
+    }, 'Afficher la suite');
+    fill(queueBox,
+      h('div.queue-head', h('h2.sec', 'Au programme'), endEl),
+      src.kind === 'playlist' ? h('a.queue-src.link', { href: src.id === 'LL' ? '#/jaime' : '#/playlist/' + src.id }, src.title) : h('span.queue-src', src.title || ''),
+      list, more);
+    paintTimes();
+    const row = list.querySelector('[aria-current="true"]');
+    if (row && getComputedStyle(list).overflowY === 'auto') list.scrollTop = row.offsetTop - list.offsetTop - 6;
+  };
+
+  /* Sans projet Google, YouTube donne quand même le titre et l'auteur d'une vidéo publique. */
+  const oembed = async it => {
+    if (it.title) return;
+    try {
+      const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + it.id));
+      if (!r.ok) return;
+      const j = await r.json();
+      it.title = it.title || j.title || '';
+      it.channel = it.channel || j.author_name || '';
+      if (!ctx.stale() && now() === it) { paintText(); paintStage(); }
+    } catch { /* le lecteur donnera le titre au démarrage */ }
+  };
+  const details = async it => {
+    try {
+      const r = await yt('videos', { part: 'snippet,contentDetails,statistics', id: it.id }, { ttl: 900 });
+      const v = r.items && r.items[0];
+      if (!v) return;
+      Object.assign(it, normVideo(v));
+      if (ctx.stale() || now() !== it) return;
+      paintText(); paintDesc(it.description); paintStage(); paintTimes();
+    } catch (e) { if (e.kind === 'setup' || e.kind === 'auth') oembed(it); }
+  };
+  const paintNow = () => {
+    const it = now();
+    if (!it) return;
+    paintText(); paintControls(); paintAlert();
+    if (detailFor !== it.id) { detailFor = it.id; paintDesc(it.description || ''); details(it); }
+  };
+
+  const offs = [
+    bus.on('queue', () => { paintQueue(); paintNow(); }),
+    bus.on('now', paintNow),
+    bus.on('player', s => { if (s === 1 || s === 2) paintTimes(); }),
+    bus.on('rate', () => { paintControls(); paintTimes(); }),
+    bus.on('player-error', paintAlert),
+    bus.on('settings', paintControls),
+  ];
+  const every = setInterval(paintTimes, 30000);
+  ctx.onLeave(() => { offs.forEach(f => f()); clearInterval(every); document.body.removeAttribute('data-solo'); });
+  paintQueue();
+  paintNow();
+  return [info, queueBox];
+}
+
+/* ── Réglages ── */
+function viewSettings(ctx) {
+  setTitle('Réglages');
+  const again = () => Router.render();
+  ctx.onLeave(bus.on('auth', again));
+  ctx.onLeave(bus.on('library', again));
+  if (HOSTED && cred.clientId) Auth.gis().catch(() => {});
+  const acct = Lib.account, token = Auth.token();
+  const out = h('button.btn.line', { type: 'button', onclick: () => { Auth.signOut(); toast('Déconnecté. L’autorisation donnée à Lucarne est retirée.'); } }, 'Se déconnecter');
+  const name = acct && acct.channel ? acct.channel.title : 'Compte Google';
+  let account;
+  if (token) {
+    account = h('div.set',
+      h('div', { style: 'display:flex;align-items:center;gap:12px' },
+        acct && acct.channel && acct.channel.avatar ? h('img.avatar.s', { src: acct.channel.avatar, alt: '' }) : icon('user'),
+        h('div', h('b', acct ? name : 'Connecté'), h('small', acct ? 'Connecté, en lecture seule' : 'Chargement de ton compte…'))),
+      out);
+  } else if (acct) {
+    account = h('div.set', h('div', h('b', name), h('small', 'Session expirée')),
+      h('div.actions', connectBtn('Se reconnecter'), h('button.btn.line', { type: 'button', onclick: () => Lib.forget() }, 'Oublier ce compte')));
+  } else if (cred.clientId) {
+    account = h('div.set', h('div', h('b', 'Pas encore connecté'), h('small', 'Lecture seule : Lucarne ne peut rien modifier sur ton compte.')), connectBtn());
+  } else {
+    account = h('div.set', h('div', h('b', 'Lucarne n’est pas encore reliée à Google'), h('small', 'Il faut un ID client, à créer une seule fois.')), h('a.btn', { href: '#/installation' }, 'Suivre le guide'));
+  }
+
+  const idIn = h('input.input', { id: 'cid', type: 'text', value: settings.clientId, placeholder: '…apps.googleusercontent.com', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  const keyIn = h('input.input', { id: 'cle', type: 'text', value: settings.apiKey, placeholder: 'Facultative', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  const save = e => {
+    e.preventDefault();
+    const cid = idIn.value.trim();
+    if (cid && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(cid)) return toast('Un ID client Google se termine par .apps.googleusercontent.com.');
+    setSetting({ clientId: cid, apiKey: keyIn.value.trim() });
+    cache.clear();
+    pagers.clear();
+    toast('Identifiants enregistrés.');
+    Router.render();
+  };
+  const sw = (key, label, help) => h('label.set', h('div', h('b', label), help && h('small', help)),
+    h('input.switch', { type: 'checkbox', role: 'switch', checked: !!settings[key] || null, onchange: e => setSetting({ [key]: e.target.checked }) }));
+  const seg = h('div.seg', { role: 'radiogroup', 'aria-label': 'Thème' },
+    [['auto', 'Auto'], ['nuit', 'Nuit'], ['jour', 'Jour']].map(([v, l]) => h('label',
+      h('input', { type: 'radio', name: 'theme', value: v, checked: settings.theme === v || null, onchange: () => setSetting({ theme: v }) }), h('span', l))));
+  const regions = { FR: 'France', BE: 'Belgique', CH: 'Suisse', CA: 'Canada', LU: 'Luxembourg', MA: 'Maroc', TN: 'Tunisie', DZ: 'Algérie', SN: 'Sénégal', CI: 'Côte d’Ivoire', US: 'États-Unis', GB: 'Royaume-Uni', DE: 'Allemagne', ES: 'Espagne', IT: 'Italie', JP: 'Japon' };
+  if (!regions[settings.region]) regions[settings.region] = settings.region;
+  const region = h('select.input', { id: 'region', style: 'width:auto;min-width:170px', onchange: e => { setSetting({ region: e.target.value }); cache.clear(); } },
+    Object.entries(regions).map(([v, l]) => h('option', { value: v, selected: v === settings.region || null }, l)));
+
+  let armed = false;
+  const wipeBtn = h('button.btn.danger', { type: 'button' }, 'Tout effacer de ce navigateur');
+  wipeBtn.addEventListener('click', () => {
+    if (!armed) {
+      armed = true;
+      wipeBtn.textContent = 'Confirmer : tout effacer';
+      setTimeout(() => { armed = false; wipeBtn.textContent = 'Tout effacer de ce navigateur'; }, 5000);
+      return;
+    }
+    const t = Auth.token();
+    try { if (t && Auth.ready()) google.accounts.oauth2.revoke(t, () => {}); } catch { /* sans gravité */ }
+    try { for (const area of [localStorage, sessionStorage]) Object.keys(area).filter(k => k.startsWith(NS)).forEach(k => area.removeItem(k)); } catch { /* stockage indisponible */ }
+    location.hash = '#/';
+    location.reload();
+  });
+
+  return h('div.settings',
+    h('h1.title', 'Réglages'),
+    h('section.block', h('div.head', h('h2.sec', 'Compte Google')), account,
+      h('form.stack', { style: 'margin-top:20px', onsubmit: save },
+        h('div.field', h('label', { for: 'cid' }, 'ID client OAuth'), idIn),
+        h('div.field', h('label', { for: 'cle' }, 'Clé API'), keyIn, h('p.hint', 'Facultative : elle permet de chercher et d’ouvrir des playlists publiques sans te connecter.')),
+        h('div.actions', h('button.btn.quiet', { type: 'submit' }, 'Enregistrer'), h('a.link', { href: '#/installation' }, 'Où trouver ces valeurs')),
+        h('p.meta', 'Ces deux valeurs restent dans ce navigateur.'))),
+    h('section.block', h('div.head', h('h2.sec', 'Apparence')),
+      h('div.set', h('div', h('b', 'Thème'), h('small', 'Auto suit le réglage de ton appareil.')), seg),
+      sw('halo', 'Lumière d’ambiance', 'La vidéo en cours colore doucement le haut de la page.')),
+    h('section.block', h('div.head', h('h2.sec', 'Lecture')),
+      sw('autonext', 'Enchaîner automatiquement', 'À la fin d’une vidéo, la suivante de la liste démarre.'),
+      h('div.set', h('div', h('label', { for: 'region' }, h('b', 'Région')), h('small', 'Pour les vidéos populaires et la recherche.')), region)),
+    h('section.block', h('div.head', h('h2.sec', 'Publicités')),
+      h('div.prose',
+        h('p', 'C’est le lecteur de YouTube qui diffuse les publicités. Lucarne ne peut ni en ajouter ni en retirer, et les règles de l’API YouTube interdisent de les bloquer : il n’y a donc pas de réglage ici.'),
+        h('p', 'Avec YouTube Premium, reste connecté à youtube.com dans ce navigateur et laisse-lui ses cookies : le lecteur te reconnaît, et les vidéos passent sans publicité.'))),
+    h('section.block', h('div.head', h('h2.sec', 'Tes données')),
+      h('div.prose',
+        h('p', 'Lucarne garde dans ce navigateur tes réglages, la liste « Pour plus tard », tes playlists épinglées, tes positions de lecture et, pendant trente jours au plus, le nom de ta chaîne et de tes playlists. Rien n’est envoyé ailleurs que chez Google.')),
+      h('div.actions', { style: 'margin-top:14px' }, wipeBtn)),
+    h('section.block', h('div.head', h('h2.sec', 'À propos')),
+      h('div.prose',
+        h('p', 'Lucarne est un lecteur personnel, sans lien avec YouTube ni Google. Elle s’appuie sur les services d’API YouTube : en l’utilisant, tu acceptes les ',
+          h('a', { href: 'https://www.youtube.com/t/terms', target: '_blank', rel: 'noopener' }, 'Conditions d’utilisation de YouTube'),
+          ', et les données de ton compte sont traitées selon les ',
+          h('a', { href: 'https://policies.google.com/privacy', target: '_blank', rel: 'noopener' }, 'Règles de confidentialité de Google'), '.'),
+        h('p', 'Tu peux retirer à tout moment l’accès de Lucarne depuis ',
+          h('a', { href: 'https://myaccount.google.com/permissions', target: '_blank', rel: 'noopener' }, 'les autorisations de ton compte Google'), '.'))));
+}
+
+/* ── Guide : relier Lucarne à Google, pas à pas ── */
+function viewSetup(ctx) {
+  setTitle('Relier Lucarne à Google');
+  const again = () => Router.render();
+  ctx.onLeave(bus.on('auth', again));
+  if (HOSTED) Auth.gis().catch(() => {});
+  const origin = HOSTED ? location.origin : '';
+  const ext = (href, label) => h('a', { href, target: '_blank', rel: 'noopener' }, label);
+  const copyBtn = h('button.icon-btn', { type: 'button', 'aria-label': 'Copier l’adresse', title: 'Copier' }, icon('copy'));
+  copyBtn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(origin); toast('Adresse copiée.'); }
+    catch { toast('Copie impossible : sélectionne l’adresse à la main.'); }
+  });
+  const idIn = h('input.input', { id: 'cid2', type: 'text', value: settings.clientId, placeholder: '…apps.googleusercontent.com', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  const link = async e => {
+    e.preventDefault();
+    const cid = idIn.value.trim();
+    if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(cid)) return toast('Un ID client Google se termine par .apps.googleusercontent.com.');
+    setSetting({ clientId: cid });
+    if (!HOSTED) return toast('ID client enregistré. La connexion se fera depuis la version en ligne.');
+    await connect();
+    if (Auth.token()) location.hash = '#/';
+  };
+  const token = Auth.token();
+  const step = (done, title, ...body) => h('li' + (done ? '.done' : ''), h('h2', title), body);
+
+  return h('div',
+    h('h1.title', 'Relier Lucarne à Google'),
+    h('p.lede', { style: 'margin:12px 0 36px' }, 'YouTube ne confie tes playlists qu’à une appli déclarée chez Google. Tu vas donc déclarer la tienne : c’est gratuit, et il faut une dizaine de minutes, une seule fois.'),
+    h('ol.steps',
+      HOSTED
+        ? step(true, 'Lucarne est en ligne', h('p', 'Tu l’utilises depuis ', h('strong', origin), ' : c’est cette adresse que Google devra connaître.'))
+        : step(false, 'Mets Lucarne en ligne',
+          h('p', 'Le lecteur YouTube et la connexion Google refusent les pages ouvertes depuis un fichier ou un aperçu. Dépose ce fichier, sous le nom ', h('strong', 'index.html'), ', chez un hébergeur de pages statiques.'),
+          h('p', 'Avec GitHub Pages, par exemple : crée un dépôt public, ajoutes-y index.html, puis ouvre Settings, Pages, et choisis « Deploy from a branch » avec la branche main. Quelques minutes plus tard, Lucarne répond à une adresse du type https://ton-nom.github.io/lucarne/.'),
+          h('p', 'Ouvre cette adresse, puis reviens à ce guide : la suite se fait depuis la version en ligne.')),
+      step(false, 'Crée un projet Google Cloud',
+        h('p', 'Sur ', ext('https://console.cloud.google.com/projectcreate', 'la console Google Cloud'), ', crée un projet. Le nom est libre, « Lucarne » par exemple.')),
+      step(false, 'Active l’API YouTube',
+        h('p', 'Dans la bibliothèque d’API du projet, ouvre ', ext('https://console.cloud.google.com/apis/library/youtube.googleapis.com', 'YouTube Data API v3'), ' et clique sur « Enable ».')),
+      step(false, 'Présente Lucarne à Google',
+        h('p', 'Ouvre ', ext('https://console.cloud.google.com/auth/overview', 'Google Auth Platform'), ' et clique sur « Get started ». Donne un nom à l’appli, ton adresse e-mail, choisis l’audience « External », puis termine.'),
+        h('p', 'Dans la page « Audience », ajoute ensuite ta propre adresse Google sous « Test users » : seuls les comptes de cette liste peuvent se connecter.')),
+      step(!!cred.clientId, 'Crée l’identifiant de connexion',
+        h('p', 'Dans la page « Clients », crée un client de type « Web application ». Sous « Authorized JavaScript origins », ajoute exactement cette adresse :'),
+        HOSTED ? h('div.copy', h('code', origin), copyBtn) : h('div.note', h('p', 'L’adresse à déclarer s’affichera ici quand tu ouvriras Lucarne en ligne.')),
+        h('p', 'Google te donne alors un ID client, qui se termine par .apps.googleusercontent.com.')),
+      step(!!token, token ? 'Tu es connecté' : 'Colle l’ID client et connecte-toi',
+        h('form.stack', { style: 'margin-top:10px', onsubmit: link },
+          h('div.field', h('label', { for: 'cid2' }, 'ID client OAuth'), idIn),
+          h('div.actions', h('button.btn', { type: 'submit' }, token ? 'Enregistrer' : 'Enregistrer et me connecter'))),
+        h('p', 'Google prévient que l’appli n’est pas validée : c’est normal pour un projet personnel, et ce projet est le tien. Continue, puis laisse cochée la lecture de ton compte YouTube.'))),
+    h('section.block',
+      h('div.head', h('h2.sec', 'Si ça coince')),
+      h('details.help', h('summary', 'Erreur 400, « origin_mismatch »'),
+        h('p', 'L’adresse déclarée à l’étape 5 ne correspond pas exactement : https compris, sans barre oblique finale ni chemin. Une modification peut mettre de quelques minutes à quelques heures à être prise en compte.')),
+      h('details.help', h('summary', 'Erreur 403, « access_denied »'),
+        h('p', 'Ton adresse Google ne figure pas sous « Test users », dans la page « Audience » (étape 4).')),
+      h('details.help', h('summary', 'Rien ne se passe quand je clique sur « Se connecter »'),
+        h('p', 'Le navigateur bloque sans doute la fenêtre de Google : autorise les fenêtres pop-up pour ce site, puis réessaie.')),
+      h('details.help', h('summary', 'Google redemande mon accord chaque semaine'),
+        h('p', 'Tant que l’appli est en statut « Testing », les autorisations expirent au bout de sept jours. La passer « In production », dans la page « Audience », évite ce rappel ; l’avertissement « non validée » reste affiché à la connexion.')),
+      h('details.help', h('summary', 'Chercher sans me connecter'),
+        h('p', 'Dans « APIs & Services », « Credentials », crée une clé API, limite-la à ce site et à YouTube Data API v3, puis colle-la dans les réglages.')),
+      h('details.help', h('summary', 'Est-ce payant ?'),
+        h('p', 'Non. Chaque projet reçoit un quota gratuit par jour : de quoi ouvrir des milliers de pages de playlists et lancer une centaine de recherches. Il repart de zéro chaque nuit.'))));
+}
+
+
+/* ── Adresses : tout passe par le « # », pour fonctionner sur n'importe quel hébergeur de fichiers ── */
+const ROUTES = [
+  [/^\/?$/, viewHome, 'accueil', 'accueil'],
+  [/^\/explorer$/, viewExplore, 'explorer', 'explorer'],
+  [/^\/chaine\/([^/]+)$/, viewChannel, 'chaine', 'explorer'],
+  [/^\/bibliotheque$/, viewLibrary, 'bibliotheque', 'bibliotheque'],
+  [/^\/plus-tard$/, viewLater, 'plus-tard', 'bibliotheque'],
+  [/^\/jaime$/, ctx => viewPlaylist(ctx, 'LL'), 'playlist', 'bibliotheque'],
+  [/^\/playlist\/([\w-]+)$/, viewPlaylist, 'playlist', 'bibliotheque'],
+  [/^\/video\/([\w-]{11})$/, viewWatch, 'video', ''],
+  [/^\/reglages$/, viewSettings, 'reglages', 'reglages'],
+  [/^\/installation$/, viewSetup, 'installation', 'reglages'],
+];
+
+const Router = {
+  current: null, gen: 0, leave: [], scroll: new Map(), back: false,
+
+  start() {
+    /* Là où le navigateur le permet, « Précédent » retrouve la hauteur de page d'où l'on venait. */
+    if (window.navigation && navigation.addEventListener) navigation.addEventListener('navigate', e => { this.back = e.navigationType === 'traverse'; });
+    addEventListener('hashchange', () => this.render(true));
+    this.render(true);
+  },
+  render(nav) {
+    const raw = location.hash.replace(/^#/, '') || '/';
+    const cut = raw.indexOf('?');
+    const path = cut < 0 ? raw : raw.slice(0, cut);
+    const route = ROUTES.find(r => r[0].test(path));
+    if (!route) { location.replace('#/'); return; }
+    if (nav && this.current) this.scroll.set(this.current.hash, window.scrollY);
+    this.leave.splice(0).forEach(f => { try { f(); } catch (e) { console.error(e); } });
+    const gen = ++this.gen;
+    const ctx = { q: new URLSearchParams(cut < 0 ? '' : raw.slice(cut + 1)), stale: () => gen !== this.gen, onLeave: f => this.leave.push(f) };
+    this.current = { hash: '#' + raw, name: route[2], section: route[3] };
+    document.body.setAttribute('data-route', route[2]);
+    if (nav) setTitle('');
+    let out;
+    try { out = route[1](ctx, ...route[0].exec(path).slice(1)); }
+    catch (e) { console.error(e); out = h('div.note.bad', h('p', 'Cet écran n’a pas pu s’afficher.')); }
+    fill($('#view'), out);
+    paintNav();
+    if (nav) {
+      const y = this.back ? this.scroll.get(this.current.hash) : 0;
+      this.back = false;
+      window.scrollTo(0, 0);
+      if (route[2] !== 'video') $('#view').focus({ preventScroll: true });
+      if (y) this.restore(y, gen);
+    }
+  },
+  restore(y, gen) {
+    let n = 0;
+    const tick = () => {
+      if (gen !== this.gen) return;
+      if (document.documentElement.scrollHeight - innerHeight >= y - 2 || ++n > 20) return window.scrollTo(0, y);
+      setTimeout(tick, 80);
+    };
+    tick();
+  },
+};
+
+/* ── Navigation : colonne à gauche sur ordinateur, onglets en bas sur téléphone ── */
+function paintNav() {
+  const sec = Router.current ? Router.current.section : '';
+  const tabs = [['#/', 'home', 'Accueil', 'accueil'], ['#/explorer', 'search', 'Explorer', 'explorer'], ['#/bibliotheque', 'library', 'Bibliothèque', 'bibliotheque'], ['#/reglages', 'settings', 'Réglages', 'reglages']];
+  fill($('#tabs'), tabs.map(([href, ic, label, s]) => h('a', { href, 'aria-current': s === sec ? 'page' : null }, icon(ic), label)));
+  paintRail();
+}
+function paintRail() {
+  const acct = Lib.account, token = Auth.token();
+  const here = (Router.current ? Router.current.hash : '#/').split('?')[0];
+  const link = (href, ic, label, extra, small) => h('a.nav' + (small ? '.small' : ''), { href, 'aria-current': here === href ? 'page' : null, title: small ? label : null },
+    ic && icon(ic), h('span.t', label), extra);
+  let who;
+  if (token && acct && acct.channel) {
+    who = h('a.nav', { href: '#/reglages', title: 'Compte connecté' }, acct.channel.avatar ? h('img.avatar.s', { src: acct.channel.avatar, alt: '' }) : icon('user'), h('span.t', acct.channel.title));
+  } else if (!token && (cred.clientId || acct)) {
+    who = h('button.nav', { type: 'button', onclick: connect }, icon('user'), h('span.t', acct ? 'Se reconnecter' : 'Se connecter'));
+  } else if (!token) {
+    who = h('a.nav', { href: '#/installation' }, icon('user'), h('span.t', 'Relier mon compte'));
+  }
+  fill($('#rail'),
+    h('a.brand', { href: '#/' }, markSvg(), 'Lucarne'),
+    link('#/', 'home', 'Accueil'),
+    link('#/explorer', 'search', 'Explorer'),
+    link('#/bibliotheque', 'library', 'Bibliothèque'),
+    h('p.rail-label', 'Tes listes'),
+    link('#/plus-tard', 'later', 'Pour plus tard', Later.items.length ? h('span.num', Later.items.length) : null),
+    (token || acct) && link('#/jaime', 'heart', 'J’aime'),
+    acct && acct.playlists.length > 0 && [h('p.rail-label', 'Playlists'),
+      h('div.rail-list', acct.playlists.map(p => link('#/playlist/' + p.id, '', p.title, p.count != null ? h('span.num', p.count) : null, true)))],
+    Pins.items.length > 0 && [h('p.rail-label', 'Épinglées'),
+      h('div.rail-list', Pins.items.map(p => link('#/playlist/' + p.id, '', p.title, null, true)))],
+    h('div.rail-foot', who, link('#/reglages', 'settings', 'Réglages')));
+}
+
+/* ── Clavier : / chercher · k ou espace lecture/pause · j et l reculer/avancer de 10 s · Maj+N, Maj+P suivante/précédente · m muet ── */
+function onKey(e) {
+  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  if (e.key === '/') {
+    e.preventDefault();
+    if (!Router.current || Router.current.name !== 'explorer') location.hash = '#/explorer';
+    setTimeout(() => { const q = $('#q'); if (q) q.focus(); }, 90);
+    return;
+  }
+  if (!Player.current) return;
+  if (e.key === 'k' || (e.key === ' ' && !(t && t.closest && t.closest('a,button,summary,label')))) { e.preventDefault(); Player.toggle(); }
+  else if (e.key === 'j') Player.seek(Player.time() - 10);
+  else if (e.key === 'l') Player.seek(Player.time() + 10);
+  else if (e.key === 'N') Queue.next();
+  else if (e.key === 'P') Queue.prev();
+  else if (e.key === 'm') Player.mute();
+}
+
+function init() {
+  applySettings();
+  try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', applySettings); } catch { /* vieux navigateur */ }
+  $('.skip').addEventListener('click', e => { e.preventDefault(); $('#view').focus(); });
+  $('#stage-close').addEventListener('click', () => Player.close());
+  document.addEventListener('keydown', onKey);
+  for (const ev of ['auth', 'library', 'later', 'pins']) bus.on(ev, paintRail);
+  bus.on('now', markPlaying);
+  if (HOSTED && cred.clientId) Auth.gis().catch(() => {});
+  Auth.arm();
+  if (Auth.token() && (!Lib.account || Date.now() - Lib.account.at > 6 * 3600e3)) Lib.refresh().catch(e => console.warn(e));
+  Lib.freshen();
+  Router.start();
+}
+init();
+})();
+</script>
+</body>
+</html>
